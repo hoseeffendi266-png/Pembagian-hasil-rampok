@@ -36,6 +36,8 @@ export interface ResultSnapshot {
 }
 
 export interface Heist {
+  /** opsional agar data lama tetap terbaca */
+  loot?: import("./loot").Loot;
   id: string;
   title: string;
   /** Jenis heist. null = belum dipilih (perhitungan belum bisa dilakukan). */

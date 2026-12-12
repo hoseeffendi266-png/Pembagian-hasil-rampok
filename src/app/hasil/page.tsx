@@ -6,6 +6,7 @@ import { PayoutSummary, PayoutTable } from "@/components/payout-panel";
 import { Breakdown, ExportButtons, FlowBar, PurchaseTable, SaveButton } from "@/components/result-parts";
 import { AnimatedNumber, Badge, IssueList, PageHeader } from "@/components/ui";
 import { heistTypeLabel } from "@/lib/heist-types";
+import { LootPanel } from "@/components/loot";
 import { useStore } from "@/lib/store";
 
 export default function ResultPage() {
@@ -55,6 +56,8 @@ export default function ResultPage() {
         {!isSaved && " Status tersimpan otomatis di perangkat ini; klik “Simpan ke riwayat” agar rampokan tercatat di Riwayat."}
       </p>
       <PayoutTable heist={draft} calc={calc} />
+
+      <LootPanel heist={draft} />
 
       {calc.purchaseLines.length > 0 && (
         <>

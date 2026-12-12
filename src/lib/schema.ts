@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, MAX_MONEY, MAX_QTY, createHeist, uid } from "./defaults";
 import { HARD_MAX_PARTICIPANTS, isHeistType, maxParticipantsOf } from "./heist-types";
+import { sanitizeLoot } from "./loot";
 import type { AppData, Heist, ResultSnapshot, Settings } from "./types";
 
 type Obj = Record<string, unknown>;
@@ -99,6 +100,7 @@ export function sanitizeHeist(raw: unknown): Heist | null {
     washPercent: num(raw.washPercent, 0, 99, DEFAULT_SETTINGS.washPercent),
     participants,
     purchases,
+    loot: sanitizeLoot(raw.loot),
     result: sanitizeResult(raw.result),
     createdAt,
     updatedAt: raw.updatedAt ? iso(raw.updatedAt) : createdAt,

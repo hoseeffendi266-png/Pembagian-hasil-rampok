@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useFeedback } from "@/components/feedback";
 import { HeistTypePicker } from "@/components/heist-type";
 import { Callout, MoneyInput, PageHeader } from "@/components/ui";
+import { LootInput } from "@/components/loot";
 import { useStore } from "@/lib/store";
 
 export default function NewHeistPage() {
@@ -37,6 +38,12 @@ export default function NewHeistPage() {
 
       <div className="mb-5">
         <HeistTypePicker />
+      </div>
+
+      <div className="mb-5">
+        <fieldset disabled={!draft.type} className="min-w-0 disabled:opacity-50">
+          <LootInput />
+        </fieldset>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-5">

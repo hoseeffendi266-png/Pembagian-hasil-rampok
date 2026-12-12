@@ -5,6 +5,7 @@ import { calculate, type Calculation } from "./calc";
 import { DEFAULT_SETTINGS, MAX_MONEY, MAX_QTY, createHeist, createInitialData, uid } from "./defaults";
 import { HEIST_TYPES, checkCanAddParticipant, checkTypeChange, maxParticipantsOf } from "./heist-types";
 import { setPaymentStatus } from "./payout";
+import { emptyLoot, type Loot } from "./loot";
 import { sanitizeAppData } from "./schema";
 import { storage } from "./storage";
 import type { AppData, Heist, HeistType, Result, ResultSnapshot, Settings, Tool } from "./types";
@@ -54,6 +55,7 @@ interface Store {
   /** draft berisi data (bukan rampokan kosong) */
   hasContent: boolean;
 
+  updateLoot(heistId: string, fn: (l: Loot) => Loot): void;
   setTitle(title: string): void;
   setGross(gross: number): void;
   /** Pilih jenis heist. Ditolak bila peserta saat ini melebihi batas jenis tersebut (peserta tidak dihapus otomatis). */
@@ -137,7 +139,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const saved = data.history.find((h) => h.id === draft.id);
   const isSaved = !!saved;
   const dirty = !saved || comparable(saved) !== comparable(draft);
-  const hasContent = draft.gross > 0 || draft.participants.length > 0 || draft.purchases.length > 0 || draft.title.trim() !== "" || draft.type !== null;
+  const hasContent = draft.gross > 0 || draft.participants.length > 0 || draft.purchases.length > 0 || draft.title.trim() !== "" || draft.type !== null || Object.values(draft.loot?.counts ?? {}).some(Boolean);
 
   const store: Store = {
     ready,
@@ -148,6 +150,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     dirty,
     hasContent,
 
+    updateLoot: (heistId, fn) => mutateHeistById(heistId, (h) => touch({ ...h, loot: fn(h.loot ?? emptyLoot()) })),
     setTitle: (title) => mutateDraft((d) => ({ ...d, title: title.slice(0, 80) })),
     setGross: (gross) => mutateDraft((d) => ({ ...d, gross: Math.min(MAX_MONEY, Math.max(0, Math.round(gross) || 0)) })),
 

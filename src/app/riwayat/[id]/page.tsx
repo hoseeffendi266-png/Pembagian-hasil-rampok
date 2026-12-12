@@ -11,6 +11,7 @@ import { Badge, EmptyState, IssueList, PageHeader } from "@/components/ui";
 import { calculate } from "@/lib/calc";
 import { formatDateTime } from "@/lib/format";
 import { heistTypeLabel } from "@/lib/heist-types";
+import { LootPanel } from "@/components/loot";
 import { useStore } from "@/lib/store";
 
 export default function HistoryDetailPage() {
@@ -92,6 +93,7 @@ export default function HistoryDetailPage() {
       <PayoutSummary heist={heist} calc={calc} />
       <h2 className="mb-3 font-display text-xl font-semibold">Tabel pembagian</h2>
       <PayoutTable heist={heist} calc={calc} />
+      <LootPanel heist={heist} />
       {calc.purchaseLines.length > 0 && (
         <>
           <h2 className="mb-3 mt-8 font-display text-xl font-semibold">Pembelian alat</h2>
