@@ -3,8 +3,9 @@
 import { Check, Pencil, Plus, Trash2, UserRound, Users, Wrench, X } from "lucide-react";
 import { useState } from "react";
 import { useFeedback } from "@/components/feedback";
-import { Badge, EmptyState, PageHeader } from "@/components/ui";
-import { MAX_PARTICIPANTS } from "@/lib/defaults";
+import Link from "next/link";
+import { Badge, Callout, EmptyState, PageHeader } from "@/components/ui";
+import { HEIST_TYPES, slotsLeft } from "@/lib/heist-types";
 import { useStore } from "@/lib/store";
 
 export default function ParticipantsPage() {
@@ -17,7 +18,12 @@ export default function ParticipantsPage() {
   const [editError, setEditError] = useState("");
 
   const count = draft.participants.length;
-  const full = count >= MAX_PARTICIPANTS;
+  const info = draft.type ? HEIST_TYPES[draft.type] : null;
+  const max = info?.max ?? null;
+  const left = slotsLeft(draft.type, count);
+  const noType = info === null;
+  const over = max !== null && count > max;
+  const full = max !== null && count >= max;
   const buyers = new Set(draft.purchases.map((p) => p.participantId));
 
   const add = () => {
@@ -25,7 +31,11 @@ export default function ParticipantsPage() {
     if (r.ok) {
       setName("");
       setError("");
-    } else setError(r.error);
+      if (info && count + 1 >= info.max) toast(`Batas maksimal peserta ${info.label} tercapai (${info.max}/${info.max}).`, "warn");
+    } else {
+      setError(r.error);
+      if (full) toast(r.error, "warn");
+    }
   };
 
   const saveEdit = () => {
@@ -39,9 +49,12 @@ export default function ParticipantsPage() {
 
   const remove = async (id: string, label: string) => {
     const owned = draft.purchases.filter((p) => p.participantId === id).length;
+    const wasPaid = draft.participants.find((p) => p.id === id)?.paidAt != null;
     const yes = await confirm({
       title: `Hapus ${label}?`,
-      message: owned > 0 ? `${label} punya ${owned} catatan pembelian alat. Catatan itu ikut terhapus dan pembagian dihitung ulang.` : "Pembagian akan dihitung ulang otomatis tanpa peserta ini.",
+      message:
+        (owned > 0 ? `${label} punya ${owned} catatan pembelian alat. Catatan itu ikut terhapus dan pembagian dihitung ulang.` : "Pembagian akan dihitung ulang otomatis tanpa peserta ini.") +
+        (wasPaid ? ` ${label} sudah ditandai menerima uang; catatan itu ikut terhapus dan nominal peserta lain bisa berubah. Periksa checklist setelahnya.` : ""),
       confirmLabel: "Hapus",
       danger: true,
     });
@@ -53,19 +66,43 @@ export default function ParticipantsPage() {
 
   return (
     <>
-      <PageHeader title="Daftar Peserta" description="Semua peserta mendapat bagian hasil yang sama. Maksimal 15 orang per rampokan." />
+      <PageHeader title="Daftar Peserta" description="Semua peserta mendapat bagian hasil yang sama. Maksimal peserta mengikuti jenis heist yang dipilih." />
+
+      {noType && (
+        <div className="mb-5">
+          <Callout tone="error">
+            Jenis heist belum dipilih, jadi batas peserta belum ditetapkan.{" "}
+            <Link href="/baru" className="underline">
+              Pilih jenis heist
+            </Link>{" "}
+            terlebih dahulu sebelum menambah peserta.
+          </Callout>
+        </div>
+      )}
+      {over && info && (
+        <div className="mb-5">
+          <Callout tone="error">
+            Peserta ({count}) melebihi batas {info.label} ({info.max} orang). Hapus {count - info.max} peserta, atau pilih jenis heist lain di{" "}
+            <Link href="/baru" className="underline">
+              Rampokan Baru
+            </Link>
+            . Pembagian belum dihitung sampai jumlah peserta sesuai.
+          </Callout>
+        </div>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-5">
         <section className="card h-fit p-6 lg:col-span-2">
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-lg font-semibold">Tambah peserta</h2>
-            <span className={`num text-sm font-medium ${full ? "text-warn" : "text-muted"}`}>
-              {count}/{MAX_PARTICIPANTS}
+            <span className={`num text-sm font-medium ${over ? "text-danger" : full ? "text-warn" : "text-muted"}`}>
+              {count}/{max ?? "-"}
             </span>
           </div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-panel2" aria-hidden>
-            <div className={`h-full rounded-full transition-[width] duration-300 ${full ? "bg-warn" : "bg-accent"}`} style={{ width: `${(count / MAX_PARTICIPANTS) * 100}%` }} />
+            <div className={`h-full rounded-full transition-[width] duration-300 ${over ? "bg-danger" : full ? "bg-warn" : "bg-accent"}`} style={{ width: `${max ? Math.min(100, (count / max) * 100) : 0}%` }} />
           </div>
+          <p className="mt-2 text-xs text-muted">{info ? `${info.label}: maksimal ${info.max} peserta, sisa slot ${left}.` : "Pilih jenis heist untuk menetapkan batas peserta."}</p>
           <form
             className="mt-5"
             onSubmit={(e) => {
@@ -83,19 +120,19 @@ export default function ParticipantsPage() {
                 placeholder="mis. Mario"
                 maxLength={40}
                 value={name}
-                disabled={full}
+                disabled={noType || full}
                 aria-invalid={!!error}
                 onChange={(e) => {
                   setName(e.target.value);
                   setError("");
                 }}
               />
-              <button className="btn btn-primary shrink-0" type="submit" disabled={full}>
+              <button className="btn btn-primary shrink-0" type="submit" disabled={noType || full}>
                 <Plus className="size-4" /> Tambah
               </button>
             </div>
             {error && <p className="mt-2 text-sm text-danger">{error}</p>}
-            {full && <p className="mt-2 text-sm text-warn">Batas {MAX_PARTICIPANTS} peserta tercapai. Hapus satu peserta untuk menambah yang baru.</p>}
+            {info && full && !over && <p className="mt-2 text-sm text-warn">Batas maksimal {info.max} peserta ({info.label}) tercapai. Hapus satu peserta untuk menambah yang baru.</p>}
           </form>
         </section>
 

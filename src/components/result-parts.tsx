@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Calculation } from "@/lib/calc";
 import { exportCsv, exportPdf } from "@/lib/export";
-import { rupiah } from "@/lib/format";
+import { formatDateTime, rupiah } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { Heist } from "@/lib/types";
 import { useFeedback } from "./feedback";
@@ -46,7 +46,22 @@ export function FlowBar({ calc }: { calc: Calculation }) {
   );
 }
 
-export function ResultTable({ calc }: { calc: Calculation }) {
+/** Indikator status pembagian uang: hijau = sudah dibagikan, abu-abu = belum. */
+export function StatusLabel({ paid, paidAt }: { paid: boolean; paidAt: string | null }) {
+  return (
+    <span className="inline-flex items-start gap-2">
+      <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${paid ? "bg-accent ring-4 ring-accent/20" : "bg-muted/50"}`} />
+      <span className="min-w-0">
+        <span className={`block text-sm font-medium ${paid ? "text-accent" : "text-muted"}`}>{paid ? "Sudah Dibagikan" : "Belum Dibagikan"}</span>
+        {paid && paidAt && <span className="num block text-xs text-muted">{formatDateTime(paidAt)}</span>}
+      </span>
+    </span>
+  );
+}
+
+/** Tabel hasil. Bila `heist` diberikan, kolom Status ditampilkan (hanya baca; checklist ada di halaman Hasil Pembagian). */
+export function ResultTable({ calc, heist }: { calc: Calculation; heist?: Heist }) {
+  const paidById = heist ? new Map(heist.participants.map((p) => [p.id, p.paidAt])) : null;
   if (!calc.isValid) {
     return (
       <div className="card px-5 py-8 text-center text-sm text-muted">
@@ -58,7 +73,7 @@ export function ResultTable({ calc }: { calc: Calculation }) {
   return (
     <div className="card overflow-hidden">
       <div className="scroll-x">
-        <table className="w-full min-w-[34rem] text-sm">
+        <table className={`w-full text-sm ${paidById ? "min-w-[44rem]" : "min-w-[34rem]"}`}>
           <thead>
             <tr className="border-b border-line text-left text-muted">
               <th className="w-12 px-4 py-3 font-medium">No</th>
@@ -66,6 +81,7 @@ export function ResultTable({ calc }: { calc: Calculation }) {
               <th className="px-4 py-3 text-right font-medium">Bagian Hasil</th>
               <th className="px-4 py-3 text-right font-medium">Penggantian Alat</th>
               <th className="px-4 py-3 text-right font-medium">Total Diterima</th>
+              {paidById && <th className="px-4 py-3 font-medium">Status</th>}
             </tr>
           </thead>
           <tbody>
@@ -92,6 +108,11 @@ export function ResultTable({ calc }: { calc: Calculation }) {
                 </td>
                 <td className={`num px-4 py-3 text-right ${r.reimbursement ? "" : "text-muted"}`}>{r.reimbursement ? rupiah(r.reimbursement) : "-"}</td>
                 <td className="num px-4 py-3 text-right font-semibold text-accent">{rupiah(r.total)}</td>
+                {paidById && (
+                  <td className="px-4 py-3">
+                    <StatusLabel paid={paidById.get(r.participantId) != null} paidAt={paidById.get(r.participantId) ?? null} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -103,6 +124,7 @@ export function ResultTable({ calc }: { calc: Calculation }) {
                 <td className="num px-4 py-3 text-right">{rupiah(shareTotal)}</td>
                 <td className="num px-4 py-3 text-right">{rupiah(calc.totalReimbursement)}</td>
                 <td className="num px-4 py-3 text-right text-accent">{rupiah(calc.totalPaidOut)}</td>
+                {paidById && <td />}
               </tr>
             </tfoot>
           )}
@@ -247,7 +269,8 @@ export function SaveButton({ className = "btn btn-primary" }: { className?: stri
       className={className}
       disabled={isSaved && !dirty}
       onClick={() => {
-        saveDraft();
+        const r = saveDraft();
+        if (!r.ok) return toast(r.error, "error");
         toast(isSaved ? "Perubahan disimpan ke riwayat." : "Tersimpan ke riwayat.");
       }}
     >

@@ -4,15 +4,17 @@ import { History, PlusCircle, Users } from "lucide-react";
 import Link from "next/link";
 import { rupiah } from "@/lib/format";
 import { useStore } from "@/lib/store";
+import { PayoutSummary } from "@/components/payout-panel";
 import { FlowBar, ResultTable, SaveButton } from "@/components/result-parts";
-import { AnimatedNumber, IssueList, PageHeader } from "@/components/ui";
+import { AnimatedNumber, Badge, IssueList, PageHeader } from "@/components/ui";
+import { heistTypeLabel } from "@/lib/heist-types";
 
 export default function DashboardPage() {
   const { draft, calc, data } = useStore();
 
   const ledger: { label: string; hint?: string; value: number; kind?: "count"; sign?: "-"; strong?: boolean }[] = [
     { label: "Total hasil rampokan", hint: "uang kotor", value: calc.gross },
-    { label: "Jumlah peserta", value: calc.participantCount, kind: "count" },
+    { label: "Jumlah peserta", hint: heistTypeLabel(draft.type) ?? undefined, value: calc.participantCount, kind: "count" },
     { label: "Total penggantian alat", hint: "uang kotor", value: calc.totalReimbursement, sign: "-" },
     { label: "Uang siap dibagikan", value: calc.distributable, strong: true },
     { label: "Bagian hasil per orang", value: calc.isValid ? calc.baseShare : 0 },
@@ -48,9 +50,19 @@ export default function DashboardPage() {
             </p>
             <p className="mt-3 flex items-center gap-2 text-sm text-muted">
               <Users className="size-4" />
-              {draft.participants.length}/15 peserta
+              {draft.participants.length}/{calc.maxParticipants ?? "-"} peserta
+              {calc.slotsLeft !== null && <span>· sisa slot {calc.slotsLeft}</span>}
               {calc.isValid && calc.remainder > 0 && <span>· sisa pembulatan {rupiah(calc.remainder)} dibagi Rp1</span>}
             </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {draft.type ? (
+              <Badge>Jenis heist: {heistTypeLabel(draft.type)}</Badge>
+            ) : (
+              <Link href="/baru" className="btn btn-primary px-3 py-2">
+                Pilih jenis heist
+              </Link>
+            )}
           </div>
           <FlowBar calc={calc} />
         </section>
@@ -66,7 +78,9 @@ export default function DashboardPage() {
                 </dt>
                 <dd className={`num ${r.strong ? "text-lg font-bold text-accent" : "font-medium"} ${r.value < 0 ? "text-danger" : ""}`}>
                   {r.kind === "count" ? (
-                    <span>{r.value}/15</span>
+                    <span>
+                      {r.value}/{calc.maxParticipants ?? "-"}
+                    </span>
                   ) : (
                     <>
                       {r.sign === "-" && r.value > 0 ? "-" : ""}
@@ -80,14 +94,18 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      <section className="mt-8">
+      <div className="mt-8">
+        <PayoutSummary heist={draft} calc={calc} compact />
+      </div>
+
+      <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-xl font-semibold">Pembagian per peserta</h2>
           <Link href="/hasil" className="text-sm text-accent underline-offset-2 hover:underline">
             Lihat rincian lengkap
           </Link>
         </div>
-        <ResultTable calc={calc} />
+        <ResultTable calc={calc} heist={draft} />
       </section>
 
       <section className="mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-line px-5 py-4 text-sm text-muted">

@@ -1,6 +1,12 @@
+export type HeistType = "paleto" | "pacific" | "maze-bank" | "casino";
+
 export interface Participant {
   id: string;
   name: string;
+  /** Waktu (ISO) peserta ditandai sudah menerima uang. null = belum dibagikan. */
+  paidAt: string | null;
+  /** Nominal total diterima yang tercatat saat ditandai (untuk mendeteksi bila nominal berubah sesudahnya). */
+  paidAmount: number | null;
 }
 
 export interface Purchase {
@@ -12,15 +18,38 @@ export interface Purchase {
   unitPrice: number;
 }
 
+/** Salinan hasil perhitungan saat rampokan disimpan ke riwayat (arsip; perhitungan tetap dihitung ulang dari data). */
+export interface ResultSnapshotRow {
+  participantId: string;
+  name: string;
+  share: number;
+  reimbursement: number;
+  total: number;
+}
+
+export interface ResultSnapshot {
+  calculatedAt: string;
+  totalReimbursement: number;
+  distributable: number;
+  baseShare: number;
+  rows: ResultSnapshotRow[];
+}
+
 export interface Heist {
   id: string;
   title: string;
+  /** Jenis heist. null = belum dipilih (perhitungan belum bisa dilakukan). */
+  type: HeistType | null;
+  /** Batas maksimal peserta sesuai jenis heist (salinan dari ketentuan saat jenis dipilih). */
+  maxParticipants: number | null;
   /** Total uang kotor (Rupiah, bilangan bulat). */
   gross: number;
   /** Persentase pencucian; hanya dipakai untuk mengubah harga bersih alat menjadi uang kotor yang dibutuhkan. */
   washPercent: number;
   participants: Participant[];
   purchases: Purchase[];
+  /** Hasil perhitungan saat terakhir disimpan ke riwayat. */
+  result: ResultSnapshot | null;
   createdAt: string;
   updatedAt: string;
 }

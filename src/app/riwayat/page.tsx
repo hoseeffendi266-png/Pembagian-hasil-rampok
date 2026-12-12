@@ -8,9 +8,36 @@ import { useFeedback } from "@/components/feedback";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { calculate } from "@/lib/calc";
 import { exportCsv, exportPdf } from "@/lib/export";
-import { formatDateTime, rupiah } from "@/lib/format";
+import { formatDateTime, percentId, rupiah } from "@/lib/format";
+import { heistTypeLabel } from "@/lib/heist-types";
+import { summarizePayout } from "@/lib/payout";
 import { useStore } from "@/lib/store";
 import type { Heist } from "@/lib/types";
+
+function PayoutProgress({ heist, calc }: { heist: Heist; calc: ReturnType<typeof calculate> }) {
+  const s = summarizePayout(heist, calc);
+  const done = s.paidCount === s.total;
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-xs text-muted">
+        <span className={done ? "font-medium text-accent" : ""}>
+          {done ? "Semua peserta sudah menerima uang" : `${s.paidCount} dari ${s.total} peserta sudah menerima uang`}
+        </span>
+        <span className="num">{percentId(s.percent)}</span>
+      </div>
+      <div
+        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-panel2"
+        role="progressbar"
+        aria-label={`Progress pembagian uang ${heist.title}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(s.percent)}
+      >
+        <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${s.percent}%` }} />
+      </div>
+    </div>
+  );
+}
 
 export default function HistoryPage() {
   const { data, draft, dirty, hasContent, loadFromHistory, deleteHistory, clearHistory } = useStore();
@@ -22,7 +49,7 @@ export default function HistoryPage() {
     const needle = q.trim().toLowerCase();
     return [...data.history]
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .filter((h) => !needle || h.title.toLowerCase().includes(needle) || h.participants.some((p) => p.name.toLowerCase().includes(needle)))
+      .filter((h) => !needle || h.title.toLowerCase().includes(needle) || (heistTypeLabel(h.type) ?? "").toLowerCase().includes(needle) || h.participants.some((p) => p.name.toLowerCase().includes(needle)))
       .map((h) => ({ h, c: calculate(h) }));
   }, [data.history, q]);
 
@@ -91,7 +118,7 @@ export default function HistoryPage() {
         <>
           <div className="relative mb-5 max-w-md">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
-            <input className="field pl-10" placeholder="Cari judul atau nama peserta" aria-label="Cari riwayat" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="field pl-10" placeholder="Cari judul, jenis heist, atau nama peserta" aria-label="Cari riwayat" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           {items.length === 0 && <p className="text-sm text-muted">Tidak ada riwayat yang cocok dengan &ldquo;{q}&rdquo;.</p>}
           <ul className="grid gap-3">
@@ -101,6 +128,7 @@ export default function HistoryPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="truncate font-display text-lg font-semibold">{h.title}</h2>
+                      {h.type ? <Badge>{heistTypeLabel(h.type)}</Badge> : <Badge tone="warn">Jenis belum dipilih</Badge>}
                       {draft.id === h.id && <Badge tone="warn">Sedang dibuka</Badge>}
                     </div>
                     <p className="mt-0.5 text-sm text-muted">{formatDateTime(h.updatedAt)}</p>
@@ -114,7 +142,7 @@ export default function HistoryPage() {
                       <dt className="text-xs text-muted">Peserta</dt>
                       <dd className="num flex items-center gap-1 font-medium">
                         <Users className="size-3.5 text-muted" />
-                        {c.participantCount}
+                        {c.participantCount}/{c.maxParticipants ?? "-"}
                       </dd>
                     </div>
                     <div>
@@ -123,6 +151,7 @@ export default function HistoryPage() {
                     </div>
                   </dl>
                 </div>
+                {c.isValid && h.participants.length > 0 && <PayoutProgress heist={h} calc={c} />}
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                   <Link href={`/riwayat/${h.id}`} className="btn btn-ghost px-3 py-2">
                     <Eye className="size-4" /> Detail

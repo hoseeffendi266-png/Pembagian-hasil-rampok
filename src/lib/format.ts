@@ -37,3 +37,9 @@ export function slug(s: string): string {
 export function percentLabel(p: number): string {
   return `${Number.isInteger(p) ? p : p.toFixed(1).replace(/\.0$/, "")}%`;
 }
+
+/** Persentase gaya Indonesia dengan satu desimal bila perlu: 62,5% / 100%. */
+export function percentId(p: number): string {
+  const v = Math.round(Math.min(100, Math.max(0, p)) * 10) / 10;
+  return `${Number.isInteger(v) ? v : String(v).replace(".", ",")}%`;
+}

@@ -1,6 +1,6 @@
-import { MAX_PARTICIPANTS } from "./defaults";
+import { HEIST_TYPES, maxParticipantsOf, slotsLeft } from "./heist-types";
 import { rupiah } from "./format";
-import type { Heist } from "./types";
+import type { Heist, HeistType } from "./types";
 
 export interface PurchaseLine {
   id: string;
@@ -35,6 +35,11 @@ export interface Issue {
 }
 
 export interface Calculation {
+  heistType: HeistType | null;
+  /** Batas peserta sesuai jenis heist (null bila jenis belum dipilih). */
+  maxParticipants: number | null;
+  /** Sisa slot peserta (null bila jenis belum dipilih). */
+  slotsLeft: number | null;
   gross: number;
   washPercent: number;
   /** total harga bersih semua alat yang dibeli */
@@ -131,8 +136,14 @@ export function calculate(heist: Heist): Calculation {
   const distributable = gross - totalReimbursement;
   const n = heist.participants.length;
 
-  if (n > MAX_PARTICIPANTS) {
-    issues.push({ level: "error", message: `Peserta melebihi batas ${MAX_PARTICIPANTS} orang.` });
+  const max = maxParticipantsOf(heist.type);
+  if (heist.type === null || max === null) {
+    issues.push({ level: "error", message: "Pilih jenis heist terlebih dahulu di halaman Rampokan Baru. Pembagian baru dihitung setelah jenis heist dipilih." });
+  } else if (n > max) {
+    issues.push({
+      level: "error",
+      message: `Jumlah peserta (${n}) melebihi batas ${HEIST_TYPES[heist.type].label} (${max} orang). Kurangi ${n - max} peserta terlebih dahulu, atau pilih jenis heist lain.`,
+    });
   }
   if (n === 0) {
     issues.push({ level: "error", message: "Belum ada peserta. Tambahkan minimal 1 peserta untuk membagi hasil." });
@@ -186,6 +197,9 @@ export function calculate(heist: Heist): Calculation {
   const totalPaidOut = isValid ? rows.reduce((s, r) => s + r.total, 0) : 0;
 
   return {
+    heistType: heist.type,
+    maxParticipants: max,
+    slotsLeft: slotsLeft(heist.type, n),
     gross,
     washPercent: heist.washPercent,
     toolCostNet,

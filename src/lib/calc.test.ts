@@ -7,16 +7,19 @@ function heist(over: Partial<Heist> = {}): Heist {
   return {
     id: "h1",
     title: "Tes",
+    type: "casino",
+    maxParticipants: 15,
     gross: 0,
     washPercent: 25,
     participants: [],
     purchases: [],
+    result: null,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...over,
   };
 }
-const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, name: `P${i + 1}` }));
+const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, paidAt: null, paidAmount: null }));
 
 test("tabel konversi harga bersih -> uang kotor", () => {
   const table: [number, number][] = [
@@ -110,4 +113,54 @@ test("pembelian milik peserta yang tidak terdaftar diabaikan", () => {
   );
   assert.equal(c.totalReimbursement, 0);
   assert.equal(c.isBalanced, true);
+});
+
+test("batas peserta mengikuti jenis heist (Paleto 8, Pacific 10, Maze Bank 15, Casino 15)", () => {
+  const limits: [Heist["type"], number][] = [
+    ["paleto", 8],
+    ["pacific", 10],
+    ["maze-bank", 15],
+    ["casino", 15],
+  ];
+  for (const [type, max] of limits) {
+    const ok = calculate(heist({ type, gross: 1_000_000, participants: people(max) }));
+    assert.equal(ok.isValid, true, `${type} ${max} peserta harus valid`);
+    assert.equal(ok.maxParticipants, max);
+    assert.equal(ok.slotsLeft, 0);
+    const over = calculate(heist({ type, gross: 1_000_000, participants: people(max + 1) }));
+    assert.equal(over.isValid, false, `${type} ${max + 1} peserta harus ditolak`);
+    assert.ok(over.issues.some((i) => i.level === "error" && i.message.includes("melebihi batas")));
+    assert.ok(over.rows.every((r) => r.total === 0));
+  }
+});
+
+test("Paleto dengan 9 peserta tidak valid, dan tidak ada peserta yang dihapus otomatis", () => {
+  const h = heist({ type: "paleto", gross: 900_000, participants: people(9) });
+  const c = calculate(h);
+  assert.equal(c.isValid, false);
+  assert.equal(h.participants.length, 9);
+  assert.equal(c.participantCount, 9);
+});
+
+test("sisa slot dihitung dari batas jenis heist", () => {
+  assert.equal(calculate(heist({ type: "pacific", gross: 1, participants: people(4) })).slotsLeft, 6);
+  assert.equal(calculate(heist({ type: "paleto", gross: 1, participants: people(3) })).slotsLeft, 5);
+});
+
+test("tanpa jenis heist -> tidak valid (jenis wajib dipilih sebelum perhitungan)", () => {
+  const c = calculate(heist({ type: null, maxParticipants: null, gross: 1_000_000, participants: people(3) }));
+  assert.equal(c.isValid, false);
+  assert.equal(c.maxParticipants, null);
+  assert.equal(c.slotsLeft, null);
+  assert.ok(c.issues.some((i) => i.message.includes("Pilih jenis heist")));
+});
+
+test("status pembayaran tidak mengubah nominal pembagian", () => {
+  const base = heist({ gross: 1_000_001, participants: people(4), purchases: [{ id: "a", participantId: "p2", toolName: "Thermit", quantity: 2, unitPrice: 7500 }] });
+  const paid = heist({ ...base, participants: base.participants.map((p, i) => (i % 2 === 0 ? { ...p, paidAt: "2026-02-02T03:04:05.000Z", paidAmount: 1 } : p)) });
+  const a = calculate(base);
+  const b = calculate(paid);
+  assert.deepEqual(b.rows, a.rows);
+  assert.equal(b.totalPaidOut, a.totalPaidOut);
+  assert.equal(b.baseShare, a.baseShare);
 });

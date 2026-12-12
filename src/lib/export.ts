@@ -1,5 +1,7 @@
 import { calculate, type Calculation } from "./calc";
-import { fileStamp, formatDateTime, rupiah, slug } from "./format";
+import { fileStamp, formatDateTime, percentId, rupiah, slug } from "./format";
+import { heistTypeLabel } from "./heist-types";
+import { summarizePayout } from "./payout";
 import type { AppData, Heist } from "./types";
 
 export function download(filename: string, content: BlobPart, mime: string) {
@@ -32,6 +34,8 @@ export function exportCsv(heist: Heist, calc: Calculation = calculate(heist)) {
   lines.push(csvRow(["Laporan Pembagian Rampokan"]));
   lines.push(csvRow(["Judul", title]));
   lines.push(csvRow(["Waktu", formatDateTime(heist.updatedAt)]));
+  lines.push(csvRow(["Jenis heist", heistTypeLabel(heist.type) ?? "Belum dipilih"]));
+  lines.push(csvRow(["Maksimal peserta", calc.maxParticipants ?? "-"]));
   lines.push("");
   lines.push(csvRow(["Ringkasan", "Rupiah"]));
   lines.push(csvRow(["Total hasil rampokan (uang kotor)", calc.gross]));
@@ -39,10 +43,22 @@ export function exportCsv(heist: Heist, calc: Calculation = calculate(heist)) {
   lines.push(csvRow(["Total penggantian alat (uang kotor)", calc.totalReimbursement]));
   lines.push(csvRow(["Uang siap dibagikan", calc.distributable]));
   lines.push(csvRow(["Jumlah peserta", calc.participantCount]));
-  lines.push("");
-  lines.push(csvRow(["No", "Nama Peserta", "Bagian Hasil", "Penggantian Alat", "Total Diterima"]));
+  const pay = summarizePayout(heist, calc);
   if (calc.isValid) {
-    calc.rows.forEach((r, i) => lines.push(csvRow([i + 1, r.name, r.share, r.reimbursement, r.total])));
+    lines.push(csvRow(["Peserta sudah menerima uang", pay.paidCount]));
+    lines.push(csvRow(["Peserta belum menerima uang", pay.unpaidCount]));
+    lines.push(csvRow(["Total uang sudah dibagikan", pay.paidAmount]));
+    lines.push(csvRow(["Total uang belum dibagikan", pay.unpaidAmount]));
+    lines.push(csvRow(["Progress pembagian uang", percentId(pay.percent)]));
+  }
+  lines.push("");
+  lines.push(csvRow(["No", "Nama Peserta", "Bagian Hasil", "Penggantian Alat", "Total Diterima", "Status", "Waktu Dibagikan"]));
+  if (calc.isValid) {
+    const byId = new Map(heist.participants.map((p) => [p.id, p]));
+    calc.rows.forEach((r, i) => {
+      const paidAt = byId.get(r.participantId)?.paidAt ?? null;
+      lines.push(csvRow([i + 1, r.name, r.share, r.reimbursement, r.total, paidAt ? "Sudah Dibagikan" : "Belum Dibagikan", paidAt ? formatDateTime(paidAt) : ""]));
+    });
     lines.push(
       csvRow([
         "",
@@ -50,6 +66,8 @@ export function exportCsv(heist: Heist, calc: Calculation = calculate(heist)) {
         calc.rows.reduce((s, r) => s + r.share, 0),
         calc.totalReimbursement,
         calc.totalPaidOut,
+        `${pay.paidCount}/${pay.total} dibagikan`,
+        "",
       ]),
     );
   } else {
@@ -66,6 +84,7 @@ export function exportCsv(heist: Heist, calc: Calculation = calculate(heist)) {
 export async function exportPdf(heist: Heist, calc: Calculation = calculate(heist)) {
   const [{ jsPDF }, autoTableMod] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const autoTable = autoTableMod.default;
+  const pay = summarizePayout(heist, calc);
   const title = heist.title || "Rampokan tanpa judul";
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const margin = 40;
@@ -79,7 +98,7 @@ export async function exportPdf(heist: Heist, calc: Calculation = calculate(heis
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(110);
-  doc.text(`Dicatat: ${formatDateTime(heist.updatedAt)}  |  Peserta: ${calc.participantCount}/15`, margin, 88);
+  doc.text(`Jenis: ${heistTypeLabel(heist.type) ?? "belum dipilih"}  |  Dicatat: ${formatDateTime(heist.updatedAt)}  |  Peserta: ${calc.participantCount}/${calc.maxParticipants ?? "-"}`, margin, 88);
   doc.setTextColor(0);
 
   autoTable(doc, {
@@ -91,6 +110,13 @@ export async function exportPdf(heist: Heist, calc: Calculation = calculate(heis
       ["Total penggantian alat (uang kotor)", "-" + rupiah(calc.totalReimbursement)],
       ["Uang siap dibagikan", rupiah(calc.distributable)],
       ["Bagian hasil per orang", calc.isValid ? rupiah(calc.baseShare) : "-"],
+      ...(calc.isValid
+        ? [
+            ["Peserta sudah menerima uang", `${pay.paidCount} dari ${pay.total} (${percentId(pay.percent)})`],
+            ["Total uang sudah dibagikan", rupiah(pay.paidAmount)],
+            ["Total uang belum dibagikan", rupiah(pay.unpaidAmount)],
+          ]
+        : []),
     ],
     theme: "grid",
     headStyles: { fillColor: green },
@@ -103,20 +129,24 @@ export async function exportPdf(heist: Heist, calc: Calculation = calculate(heis
   if (calc.isValid) {
     autoTable(doc, {
       startY: afterSummary + 18,
-      head: [["No", "Nama Peserta", "Bagian Hasil", "Penggantian Alat", "Total Diterima"]],
+      head: [["No", "Nama Peserta", "Bagian Hasil", "Penggantian Alat", "Total Diterima", "Status"]],
       body: [
-        ...calc.rows.map((r, i) => [
-          String(i + 1),
-          r.name + (r.hasPurchases ? " (beli alat)" : ""),
-          rupiah(r.share),
-          rupiah(r.reimbursement),
-          rupiah(r.total),
-        ]),
-        ["", "Total", rupiah(calc.rows.reduce((s, r) => s + r.share, 0)), rupiah(calc.totalReimbursement), rupiah(calc.totalPaidOut)],
+        ...calc.rows.map((r, i) => {
+          const paidAt = heist.participants.find((p) => p.id === r.participantId)?.paidAt ?? null;
+          return [
+            String(i + 1),
+            r.name + (r.hasPurchases ? " (beli alat)" : ""),
+            rupiah(r.share),
+            rupiah(r.reimbursement),
+            rupiah(r.total),
+            paidAt ? `Sudah\n${formatDateTime(paidAt)}` : "Belum",
+          ];
+        }),
+        ["", "Total", rupiah(calc.rows.reduce((s, r) => s + r.share, 0)), rupiah(calc.totalReimbursement), rupiah(calc.totalPaidOut), `${pay.paidCount}/${pay.total}`],
       ],
       theme: "grid",
       headStyles: { fillColor: green },
-      columnStyles: { 0: { halign: "center", cellWidth: 30 }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
+      columnStyles: { 0: { halign: "center", cellWidth: 30 }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" }, 5: { cellWidth: 82 } },
       styles: { fontSize: 9 },
       margin: { left: margin, right: margin },
     });

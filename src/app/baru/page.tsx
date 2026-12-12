@@ -3,6 +3,7 @@
 import { ArrowRight, RotateCcw, UserRoundCheck } from "lucide-react";
 import Link from "next/link";
 import { useFeedback } from "@/components/feedback";
+import { HeistTypePicker } from "@/components/heist-type";
 import { Callout, MoneyInput, PageHeader } from "@/components/ui";
 import { useStore } from "@/lib/store";
 
@@ -26,7 +27,7 @@ export default function NewHeistPage() {
 
   return (
     <>
-      <PageHeader title="Buat Rampokan Baru" description="Beri judul dan masukkan total uang kotor. Peserta dan alat diatur di halaman masing-masing; semua angka dihitung otomatis." />
+      <PageHeader title="Buat Rampokan Baru" description="Pilih jenis heist, beri judul, lalu masukkan total uang kotor. Peserta dan alat diatur di halaman masing-masing; semua angka dihitung otomatis." />
 
       {isSaved && (
         <div className="mb-5">
@@ -34,9 +35,14 @@ export default function NewHeistPage() {
         </div>
       )}
 
+      <div className="mb-5">
+        <HeistTypePicker />
+      </div>
+
       <div className="grid gap-5 lg:grid-cols-5">
         <section className="card p-6 lg:col-span-3">
-          <div className="grid gap-5">
+          <fieldset disabled={!draft.type} className="grid min-w-0 gap-5 disabled:opacity-50">
+            <legend className="sr-only">Data rampokan</legend>
             <div>
               <label htmlFor="title" className="label">
                 Judul rampokan
@@ -52,9 +58,18 @@ export default function NewHeistPage() {
                 Masukkan nominal uang kotor apa adanya. Tidak ada potongan; penggantian alat dikurangkan nanti di hasil pembagian.
               </p>
             </div>
-          </div>
+          </fieldset>
+          {!draft.type && <p className="mt-4 text-sm text-warn">Pilih jenis heist di atas untuk mengisi judul dan total hasil rampokan.</p>}
           <div className="mt-7 flex flex-wrap gap-2 border-t border-line pt-5">
-            <Link href="/peserta" className="btn btn-primary">
+            <Link
+              href="/peserta"
+              className={`btn btn-primary ${draft.type ? "" : "pointer-events-none opacity-40"}`}
+              aria-disabled={!draft.type}
+              tabIndex={draft.type ? undefined : -1}
+              onClick={(e) => {
+                if (!draft.type) e.preventDefault();
+              }}
+            >
               Lanjut ke peserta <ArrowRight className="size-4" />
             </Link>
             <Link href="/" className="btn btn-ghost">

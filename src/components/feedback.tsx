@@ -12,11 +12,11 @@ interface ConfirmOptions {
 interface Toast {
   id: number;
   text: string;
-  tone: "ok" | "error";
+  tone: "ok" | "error" | "warn";
 }
 interface FeedbackApi {
   confirm(o: ConfirmOptions): Promise<boolean>;
-  toast(text: string, tone?: "ok" | "error"): void;
+  toast(text: string, tone?: "ok" | "error" | "warn"): void;
 }
 
 const Ctx = createContext<FeedbackApi | null>(null);
@@ -35,7 +35,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     (o: ConfirmOptions) => new Promise<boolean>((resolve) => setDialog({ ...o, resolve })),
     [],
   );
-  const toast = useCallback((text: string, tone: "ok" | "error" = "ok") => {
+  const toast = useCallback((text: string, tone: "ok" | "error" | "warn" = "ok") => {
     const id = nextId.current++;
     setToasts((t) => [...t, { id, text, tone }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
@@ -93,7 +93,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             key={t.id}
             className="pop pointer-events-auto flex max-w-md items-center gap-2 rounded-xl border border-line bg-panel2 px-4 py-2.5 text-sm shadow-xl"
           >
-            {t.tone === "ok" ? <CheckCircle2 className="size-4 text-accent" /> : <X className="size-4 text-danger" />}
+            {t.tone === "ok" ? <CheckCircle2 className="size-4 shrink-0 text-accent" /> : t.tone === "warn" ? <AlertTriangle className="size-4 shrink-0 text-warn" /> : <X className="size-4 shrink-0 text-danger" />}
             {t.text}
           </div>
         ))}

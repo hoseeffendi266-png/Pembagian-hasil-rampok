@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { useFeedback } from "@/components/feedback";
-import { Breakdown, ExportButtons, PurchaseTable, ResultTable } from "@/components/result-parts";
-import { EmptyState, IssueList, PageHeader } from "@/components/ui";
+import { PayoutSummary, PayoutTable } from "@/components/payout-panel";
+import { Breakdown, ExportButtons, PurchaseTable } from "@/components/result-parts";
+import { Badge, EmptyState, IssueList, PageHeader } from "@/components/ui";
 import { calculate } from "@/lib/calc";
 import { formatDateTime } from "@/lib/format";
+import { heistTypeLabel } from "@/lib/heist-types";
 import { useStore } from "@/lib/store";
 
 export default function HistoryDetailPage() {
@@ -66,7 +68,14 @@ export default function HistoryDetailPage() {
       </Link>
       <PageHeader
         title={heist.title}
-        description={`Disimpan ${formatDateTime(heist.updatedAt)} · dibuat ${formatDateTime(heist.createdAt)}`}
+        description={
+          <>
+            {heist.type ? <Badge>{heistTypeLabel(heist.type)}</Badge> : <Badge tone="warn">Jenis belum dipilih</Badge>}{" "}
+            <span className="num">
+              {calc.participantCount}/{calc.maxParticipants ?? "-"} peserta · disimpan {formatDateTime(heist.updatedAt)} · dibuat {formatDateTime(heist.createdAt)}
+            </span>
+          </>
+        }
         actions={
           <>
             <ExportButtons heist={heist} calc={calc} />
@@ -80,8 +89,9 @@ export default function HistoryDetailPage() {
         }
       />
       <IssueList calc={calc} />
+      <PayoutSummary heist={heist} calc={calc} />
       <h2 className="mb-3 font-display text-xl font-semibold">Tabel pembagian</h2>
-      <ResultTable calc={calc} />
+      <PayoutTable heist={heist} calc={calc} />
       {calc.purchaseLines.length > 0 && (
         <>
           <h2 className="mb-3 mt-8 font-display text-xl font-semibold">Pembelian alat</h2>

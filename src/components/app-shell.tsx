@@ -4,6 +4,7 @@ import { Banknote, Clock3, History, LayoutDashboard, PlusCircle, Settings, Shiel
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { heistTypeLabel, maxParticipantsOf } from "@/lib/heist-types";
 import { StoreProvider, useStore } from "@/lib/store";
 import { FeedbackProvider } from "./feedback";
 
@@ -41,12 +42,14 @@ function Brand() {
 
 function ActiveHeistChip() {
   const { draft, dirty, isSaved } = useStore();
+  const max = maxParticipantsOf(draft.type);
   return (
     <Link href="/baru" className="block rounded-xl border border-line bg-panel2 p-3 transition-colors hover:border-muted/60">
       <p className="text-xs text-muted">Rampokan aktif</p>
       <p className="mt-0.5 truncate text-sm font-medium">{draft.title || "Tanpa judul"}</p>
+      <p className="mt-0.5 truncate text-xs text-muted">{heistTypeLabel(draft.type) ?? "Jenis heist belum dipilih"}</p>
       <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-        <Users className="size-3.5" /> {draft.participants.length}/15 peserta
+        <Users className="size-3.5" /> {draft.participants.length}/{max ?? "-"} peserta
         <span className="ml-auto flex items-center gap-1">
           <Clock3 className="size-3.5" />
           {dirty ? (isSaved ? "belum disimpan" : "draf") : "tersimpan"}
