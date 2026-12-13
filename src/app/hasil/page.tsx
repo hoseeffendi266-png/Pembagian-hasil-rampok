@@ -7,6 +7,7 @@ import { Breakdown, ExportButtons, FlowBar, PurchaseTable, SaveButton } from "@/
 import { AnimatedNumber, Badge, IssueList, PageHeader } from "@/components/ui";
 import { heistTypeLabel } from "@/lib/heist-types";
 import { LootPanel } from "@/components/loot";
+import { TreasuryReminder } from "@/components/treasury-reminder";
 import { useStore } from "@/lib/store";
 
 export default function ResultPage() {
@@ -24,6 +25,7 @@ export default function ResultPage() {
         }
       />
 
+      {isSaved && <TreasuryReminder heist={draft} />}
       <IssueList calc={calc} />
 
       <PayoutSummary heist={draft} calc={calc} />

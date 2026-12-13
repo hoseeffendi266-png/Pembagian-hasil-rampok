@@ -1,11 +1,13 @@
 "use client";
 
-import { Banknote, Clock3, History, LayoutDashboard, PlusCircle, Settings, ShieldCheck, Users, Wrench, type LucideIcon } from "lucide-react";
+import { Banknote, Clock3, History, LayoutDashboard, PlusCircle, Settings, ShieldCheck, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
 import { heistTypeLabel, maxParticipantsOf } from "@/lib/heist-types";
 import { StoreProvider, useStore } from "@/lib/store";
+import { setCanUpload } from "@/lib/storage";
+import { AuthGate, logout, useAuth } from "./auth";
 import { FeedbackProvider } from "./feedback";
 
 interface NavItem {
@@ -20,10 +22,12 @@ const NAV: NavItem[] = [
   { href: "/peserta", label: "Peserta", icon: Users },
   { href: "/alat", label: "Pembelian Alat", icon: Wrench },
   { href: "/hasil", label: "Hasil Pembagian", icon: Banknote },
+  { href: "/treasury", label: "Kas Heist", icon: Wallet },
   { href: "/riwayat", label: "Riwayat", icon: History },
   { href: "/pengaturan", label: "Harga Alat", icon: Settings },
 ];
-const MOBILE_NAV = [NAV[0], NAV[2], NAV[3], NAV[4], NAV[5]];
+const MOBILE_NAV = NAV.filter((n) => ["/", "/peserta", "/alat", "/hasil", "/treasury", "/riwayat"].includes(n.href));
+const READ_ONLY = ["/riwayat", "/treasury"];
 
 function isActive(path: string, href: string) {
   return href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
@@ -59,15 +63,33 @@ function ActiveHeistChip() {
   );
 }
 
+function AccountLinks() {
+  const auth = useAuth()!;
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      {auth.role === "owner" && <Link href="/akun" className="text-accent">Akun</Link>}
+      <button className="cursor-pointer text-muted hover:text-fg" onClick={logout}>Keluar</button>
+    </div>
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { ready } = useStore();
+  const auth = useAuth();
+  const canWrite = !auth || auth.role === "owner" || auth.role === "secretary";
+  const router = useRouter();
+  const allowed = (href: string) => (href === "/pengaturan" ? !auth || auth.role === "owner" : canWrite || READ_ONLY.includes(href));
+  const blocked = !canWrite && !path.startsWith("/riwayat") && path !== "/treasury" && path !== "/akun";
+  useEffect(() => {
+    if (blocked) router.replace("/riwayat");
+  }, [blocked, router]);
   return (
     <div className="min-h-dvh lg:flex">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 border-r border-line bg-panel p-5 lg:flex">
         <Brand />
         <nav className="flex flex-1 flex-col gap-1" aria-label="Menu utama">
-          {NAV.map(({ href, label, icon: Icon }) => {
+          {NAV.filter((n) => allowed(n.href)).map(({ href, label, icon: Icon }) => {
             const active = isActive(path, href);
             return (
               <Link
@@ -84,13 +106,15 @@ function Shell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        {ready && <ActiveHeistChip />}
+        {ready && canWrite && <ActiveHeistChip />}
+        {auth && <AccountLinks />}
       </aside>
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-canvas/90 px-4 py-3 backdrop-blur lg:hidden">
           <Brand />
-          <div className="flex gap-1">
+          <div className="flex items-center gap-1">
+            {auth && <AccountLinks />}
             <Link href="/baru" className="btn-icon" aria-label="Rampokan baru">
               <PlusCircle className="size-5" />
             </Link>
@@ -100,12 +124,12 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 lg:px-10 lg:pb-16 lg:pt-10">
-          {ready ? children : <div className="grid h-64 place-items-center text-sm text-muted">Memuat data…</div>}
+          {ready && !blocked ? <fieldset disabled={!canWrite && path !== "/akun" && path !== "/treasury"} className="min-w-0">{children}</fieldset> : <div className="grid h-64 place-items-center text-sm text-muted">Memuat data…</div>}
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Menu utama">
-        {MOBILE_NAV.map(({ href, label, icon: Icon }) => {
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Menu utama">
+        {MOBILE_NAV.filter((n) => allowed(n.href)).map(({ href, label, icon: Icon }) => {
           const active = isActive(path, href);
           return (
             <Link
@@ -124,12 +148,21 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+function Uploader() {
+  const role = useAuth()?.role;
+  setCanUpload(role === "owner" || role === "secretary");
+  return null;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <StoreProvider>
-      <FeedbackProvider>
-        <Shell>{children}</Shell>
-      </FeedbackProvider>
-    </StoreProvider>
+    <AuthGate>
+      <Uploader />
+      <StoreProvider>
+        <FeedbackProvider>
+          <Shell>{children}</Shell>
+        </FeedbackProvider>
+      </StoreProvider>
+    </AuthGate>
   );
 }
