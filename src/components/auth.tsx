@@ -9,15 +9,26 @@ const Ctx = createContext<{ role: Role; name: string } | null>(null);
 export const useAuth = () => useContext(Ctx);
 export const logout = async () => { await supabase?.auth.signOut(); location.href = "/"; };
 
+function explain(code = "", message = "") {
+  const known: Record<string, string> = {
+    email_provider_disabled: "Provider Email di Supabase masih mati (Authentication > Sign In / Providers).",
+    signup_disabled: "Pendaftaran di Supabase masih dimatikan (Allow new users to sign up).",
+    over_request_rate_limit: "Terlalu banyak percobaan. Tunggu beberapa menit.",
+    over_email_send_rate_limit: "Matikan Confirm email di Supabase, lalu tunggu sebelum mencoba lagi.",
+    unexpected_failure: "Kode tidak valid, sudah dipakai, kedaluwarsa, atau dicabut.",
+  };
+  return `${known[code] ?? "Gagal mendaftar: " + message} (${code || "tanpa kode"})`;
+}
+
 async function enter(name: string, raw: string) {
   const code = raw.trim().toLowerCase();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code))), (b) => b.toString(16).padStart(2, "0")).join("");
-  const cred = { email: `${hash}@invite.heist.app`, password: code };
+  const cred = { email: `${hash}@gmail.com`, password: code };
   const login = await supabase!.auth.signInWithPassword(cred);
   if (!login.error) return "";
   if (!name.trim()) return "Kode belum terdaftar. Isi nama untuk mendaftar.";
   const reg = await supabase!.auth.signUp({ ...cred, options: { data: { name } } });
-  return reg.error ? "Kode tidak valid, kedaluwarsa, dicabut, atau terlalu banyak percobaan." : "";
+  return reg.error ? explain(reg.error.code, reg.error.message) : "";
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
