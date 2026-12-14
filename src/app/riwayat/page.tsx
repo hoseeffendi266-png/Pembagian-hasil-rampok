@@ -5,14 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useFeedback } from "@/components/feedback";
+import { useCan } from "@/components/auth";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
+import { useLoad, type Row } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 import { calculate } from "@/lib/calc";
 import { exportCsv, exportPdf } from "@/lib/export";
 import { formatDateTime, percentId, rupiah } from "@/lib/format";
 import { heistTypeLabel } from "@/lib/heist-types";
 import { summarizePayout } from "@/lib/payout";
 import { useStore } from "@/lib/store";
-import type { Heist } from "@/lib/types";
+import type { Heist, HeistType as HeistTypeId } from "@/lib/types";
 
 function PayoutProgress({ heist, calc }: { heist: Heist; calc: ReturnType<typeof calculate> }) {
   const s = summarizePayout(heist, calc);
@@ -39,7 +42,7 @@ function PayoutProgress({ heist, calc }: { heist: Heist; calc: ReturnType<typeof
   );
 }
 
-export default function HistoryPage() {
+function StaffHistory() {
   const { data, draft, dirty, hasContent, loadFromHistory, deleteHistory, clearHistory } = useStore();
   const { confirm, toast } = useFeedback();
   const router = useRouter();
@@ -180,4 +183,44 @@ export default function HistoryPage() {
       )}
     </>
   );
+}
+
+function MemberHistory() {
+  const { data, loading, error } = useLoad(
+    async () => {
+      const r = await supabase!.rpc("my_heist_history");
+      if (r.error) throw new Error(r.error.message);
+      return r.data as Row[];
+    },
+    [] as Row[],
+  );
+  return (
+    <>
+      <PageHeader title="My Heist History" description="Heist yang pernah kamu ikuti: bagian uangmu, status pembagian, dan saldo pribadi yang kamu peroleh." />
+      {error && <p className="mb-4 text-sm text-danger">{error}</p>}
+      {loading ? <p className="text-sm text-muted">Memuat…</p> : data.length === 0 ? (
+        <EmptyState icon={History} title="Belum ada heist" text="Heist muncul di sini setelah Sekretaris menghubungkan namamu ke akunmu." />
+      ) : (
+        <ul className="grid gap-3">
+          {data.map((h) => (
+            <li key={h.heist_id} className="card p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div><h2 className="font-display text-lg font-semibold">{h.title || "Heist"}</h2><p className="text-sm text-muted">{heistTypeLabel(h.heist_type as HeistTypeId) ?? ""} · {formatDateTime(h.happened_at)}</p></div>
+                {h.paid_at ? <Badge>Uang sudah dibagikan</Badge> : <Badge tone="muted">Uang belum dibagikan</Badge>}
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
+                <div><dt className="text-xs text-muted">Bagian uang heist</dt><dd className="num font-semibold">{h.total == null ? "-" : rupiah(Number(h.total))}</dd></div>
+                <div><dt className="text-xs text-muted">Saldo pribadi dari heist ini</dt><dd className="num font-semibold text-accent">{Number(h.allocation) > 0 ? "+" + rupiah(Number(h.allocation)) : "Rp0"}</dd></div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export default function HistoryPage() {
+  const staff = useCan("HEIST_READ");
+  return staff ? <StaffHistory /> : <MemberHistory />;
 }

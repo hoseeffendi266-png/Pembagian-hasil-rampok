@@ -60,7 +60,9 @@ interface Store {
   setGross(gross: number): void;
   /** Pilih jenis heist. Ditolak bila peserta saat ini melebihi batas jenis tersebut (peserta tidak dihapus otomatis). */
   setHeistType(type: HeistType): Result;
-  addParticipant(name: string): Result;
+  addParticipant(name: string, userId?: string | null): Result;
+  /** Hubungkan / lepas peserta dari akun member. */
+  setParticipantUser(id: string, userId: string | null): Result;
   renameParticipant(id: string, name: string): Result;
   removeParticipant(id: string): void;
   addPurchase(input: PurchaseInput): Result;
@@ -161,15 +163,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return ok;
     },
 
-    addParticipant(name) {
+    addParticipant(name, userId = null) {
       const n = name.trim().replace(/\s+/g, " ");
       if (!n) return fail("Nama peserta tidak boleh kosong.");
       if (n.length > 40) return fail("Nama peserta maksimal 40 karakter.");
       const room = checkCanAddParticipant(draft.type, draft.participants.length);
       if (!room.ok) return room;
       if (draft.participants.some((p) => p.name.toLowerCase() === n.toLowerCase())) return fail(`"${n}" sudah ada di daftar peserta.`);
+      if (userId && draft.participants.some((p) => p.userId === userId)) return fail("Akun member itu sudah menjadi peserta heist ini.");
       // dicek lagi terhadap state terbaru agar dua klik cepat tidak bisa melewati batas
-      mutateDraft((d) => (checkCanAddParticipant(d.type, d.participants.length).ok ? { ...d, participants: [...d.participants, { id: uid(), name: n, paidAt: null, paidAmount: null }] } : d));
+      mutateDraft((d) => (checkCanAddParticipant(d.type, d.participants.length).ok ? { ...d, participants: [...d.participants, { id: uid(), name: n, userId, paidAt: null, paidAmount: null }] } : d));
+      return ok;
+    },
+    setParticipantUser(id, userId) {
+      if (userId && draft.participants.some((p) => p.id !== id && p.userId === userId)) return fail("Akun member itu sudah dipakai peserta lain di heist ini.");
+      mutateDraft((d) => ({ ...d, participants: d.participants.map((p) => (p.id === id ? { ...p, userId } : p)) }));
       return ok;
     },
     renameParticipant(id, name) {

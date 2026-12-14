@@ -3,6 +3,8 @@ export type HeistType = "paleto" | "pacific" | "maze-bank" | "casino";
 export interface Participant {
   id: string;
   name: string;
+  /** Akun member yang terhubung (opsional). Hanya peserta terhubung yang bisa menerima saldo pribadi. */
+  userId?: string | null;
   /** Waktu (ISO) peserta ditandai sudah menerima uang. null = belum dibagikan. */
   paidAt: string | null;
   /** Nominal total diterima yang tercatat saat ditandai (untuk mendeteksi bila nominal berubah sesudahnya). */

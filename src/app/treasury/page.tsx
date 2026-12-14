@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useAuth } from "@/components/auth";
+import { useAuth, useCan } from "@/components/auth";
 import { useFeedback } from "@/components/feedback";
 import { MoneyInput, PageHeader } from "@/components/ui";
+import { loadInventory, toolImage } from "@/lib/db";
 import { formatDateTime, rupiah } from "@/lib/format";
 import { HEIST_TYPES, heistTypeLabel } from "@/lib/heist-types";
 import { useStore } from "@/lib/store";
@@ -11,7 +12,7 @@ import { supabase } from "@/lib/supabase";
 type Row = Record<string, any>;
 const STATUS: Record<string, string> = { pending: "Belum Dicuci", washed: "Sudah Dicuci", void: "Dibatalkan" };
 const sum = (rows: Row[], k: string) => rows.reduce((s, r) => s + Number(r[k]), 0);
-const empty = { deps: [] as Row[], buys: [] as Row[], items: [] as Row[], ledger: [] as Row[], log: [] as Row[], wash: 25 };
+const empty = { deps: [] as Row[], buys: [] as Row[], items: [] as Row[], ledger: [] as Row[], log: [] as Row[], wash: 25, stock: {} as Record<string, number> };
 
 export default function TreasuryPage() {
   const auth = useAuth();
@@ -23,20 +24,25 @@ export default function TreasuryPage() {
   const [f, setF] = useState({ type: "", status: "", q: "" });
   const [open, setOpen] = useState("");
   const [busy, setBusy] = useState(false);
-  const can = auth?.role === "owner" || auth?.role === "secretary";
+  // setiap aksi punya permission sendiri (ditegakkan juga oleh database)
+  const canDeposit = useCan("TREASURY_DEPOSIT_CREATE");
+  const canWash = useCan("TREASURY_LAUNDER_CONFIRM");
+  const canBuy = useCan("TREASURY_PURCHASE");
+  const canCorrect = useCan("TREASURY_CORRECT");
   const owner = auth?.role === "owner";
 
   const load = async () => {
     const q = (t: string) => supabase!.from(t).select();
-    const r = await Promise.all([q("t_deposits").order("created_at", { ascending: false }), q("t_purchases").order("created_at", { ascending: false }), q("t_items").order("price"), q("t_ledger"), q("audit_log").like("action", "kas%").order("id", { ascending: false }).limit(50), q("t_config")]);
-    if (r.some((x) => x.error)) return toast("Gagal memuat data kas. Muat ulang halaman.");
-    const [deps, buys, items, ledger, log, cfg] = r.map((x) => x.data as Row[]);
-    setD({ deps, buys, items, ledger, log, wash: cfg[0].wash });
+    const r = await Promise.all([q("t_deposits").order("created_at", { ascending: false }), q("t_purchases").order("created_at", { ascending: false }), q("t_items").order("price"), q("t_ledger"), q("audit_log").or("action.like.kas*,action.like.stok*").order("id", { ascending: false }).limit(50), q("t_config"), loadInventory().catch(() => [])]);
+    if (r.slice(0, 6).some((x) => (x as { error?: unknown }).error)) return toast("Gagal memuat data kas. Muat ulang halaman.");
+    const [deps, buys, items, ledger, log, cfg] = r.slice(0, 6).map((x) => (x as { data: unknown }).data as Row[]);
+    setD({ deps, buys, items, ledger, log, wash: cfg[0].wash, stock: Object.fromEntries((r[6] as { name: string; stock: number }[]).map((i) => [i.name, i.stock])) });
   };
   useEffect(() => {
     if (!supabase) return;
     void load();
     const p = new URLSearchParams(location.search);
+    if (p.get("aksi") === "setoran" && !p.get("heist")) setForm({ id: crypto.randomUUID(), type: "paleto", heist: "", gross: 0, note: "" });
     if (p.get("heist")) setForm({ id: crypto.randomUUID(), heist: p.get("heist")!, type: p.get("type") ?? "paleto", gross: 0, note: "" });
   }, []);
   if (!supabase) return <p>Kas Heist memerlukan Supabase. Ikuti supabase/SETUP.md.</p>;
@@ -82,17 +88,17 @@ export default function TreasuryPage() {
         <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
           {stats.map(([k, v]) => <div key={k}><dt className="text-xs text-muted">{k}</dt><dd className={`num font-semibold ${k === "Pembelian alat" ? "text-danger" : ""}`}>{v}</dd></div>)}
         </dl>
-        {can && (
+        {(canDeposit || canWash || canBuy) && (
           <div className="mt-5 flex flex-wrap gap-2">
-            <button className="btn btn-primary" onClick={() => setForm({ id: crypto.randomUUID(), type: "paleto", heist: "", gross: 0, note: "" })}>Tambah Setoran</button>
-            <button className="btn btn-ghost" onClick={() => { setF({ type: "", status: "pending", q: "" }); document.getElementById("setoran")?.scrollIntoView(); }}>Konfirmasi Uang Sudah Dicuci</button>
-            <a className="btn btn-ghost" href="#alat">Beli Perlengkapan</a>
+            {canDeposit && <button className="btn btn-primary" onClick={() => setForm({ id: crypto.randomUUID(), type: "paleto", heist: "", gross: 0, note: "" })}>Tambah Setoran</button>}
+            {canWash && <button className="btn btn-ghost" onClick={() => { setF({ type: "", status: "pending", q: "" }); document.getElementById("setoran")?.scrollIntoView(); }}>Konfirmasi Uang Sudah Dicuci</button>}
+            {canBuy && <a className="btn btn-ghost" href="#alat">Beli Perlengkapan</a>}
             {owner && <button className="btn btn-ghost" onClick={() => setting("wash", d.wash)}>Biaya cuci {d.wash}%</button>}
           </div>
         )}
       </section>
 
-      {can && form && (
+      {canDeposit && form && (
         <form className="card mb-4 grid gap-3 p-5" onSubmit={async (e) => { e.preventDefault(); if (await run("kas_deposit", { p_id: form.id, p_heist: form.heist || null, p_type: form.type, p_gross: form.gross, p_note: form.note }, "Setoran dicatat, menunggu dicuci.")) setForm(null); }}>
           <select className="field" aria-label="Jenis heist" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value, heist: "" })}>
             {Object.entries(HEIST_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -115,13 +121,14 @@ export default function TreasuryPage() {
           const total = n * i.price;
           return (
             <div key={i.name} className="card grid gap-2 p-4">
-              <p className="flex justify-between font-semibold"><span>{i.name}</span><span className="num">{rupiah(i.price)}</span></p>
+              <p className="flex items-center justify-between gap-2 font-semibold"><span className="flex items-center gap-2"><img src={toolImage(i.name)} alt="" className="size-8" />{i.name}</span><span className="num">{rupiah(i.price)}</span></p>
+              <p className="num text-sm">Stok tim: <b className={(d.stock[i.name] ?? 0) === 0 ? "text-danger" : "text-accent"}>{d.stock[i.name] ?? 0}</b> pcs</p>
               <progress className="h-2 w-full accent-accent" aria-label={`Target ${i.name}`} max={i.price} value={Math.min(balance, i.price)} />
               <p className="num text-sm text-muted">{Math.min(100, Math.floor((balance / i.price) * 100))}%, saldo {rupiah(balance)}, kurang {rupiah(Math.max(0, i.price - balance))}. Total dibeli: {sum(bought.filter((b) => b.item === i.name), "qty")}</p>
-              {can && (
+              {canBuy && (
                 <>
                   <input className="field" type="number" min={1} max={999} aria-label={`Jumlah ${i.name}`} value={n} onChange={(e) => setQty({ ...qty, [i.name]: Math.min(999, Math.max(1, Math.floor(Number(e.target.value)) || 1)) })} />
-                  <button className="btn btn-primary" disabled={busy || total > balance} onClick={async () => { if (await confirm({ title: `Beli ${n} ${i.name}?`, message: `Total ${rupiah(total)}. Saldo ${rupiah(balance)} menjadi ${rupiah(balance - total)}.`, confirmLabel: "Konfirmasi Pembelian" })) void run("kas_buy", { p_id: crypto.randomUUID(), p_item: i.name, p_qty: n }, "Pembelian dicatat."); }}>Beli {rupiah(total)}</button>
+                  <button className="btn btn-primary" disabled={busy || total > balance} onClick={async () => { if (await confirm({ title: `Beli ${n} ${i.name}?`, message: `Total ${rupiah(total)}. Saldo ${rupiah(balance)} menjadi ${rupiah(balance - total)}. Stok ${i.name} bertambah ${n}.`, confirmLabel: "Konfirmasi Pembelian" })) void run("kas_buy", { p_id: crypto.randomUUID(), p_item: i.name, p_qty: n }, "Pembelian dicatat."); }}>Beli {rupiah(total)}</button>
                 </>
               )}
               {owner && <button className="btn btn-ghost" onClick={() => setting(i.name, i.price)}>Ubah harga</button>}
@@ -145,13 +152,13 @@ export default function TreasuryPage() {
                 <td className="p-3"><button className="cursor-pointer underline" onClick={() => setOpen(open === x.id ? "" : x.id)}>{formatDateTime(x.created_at)}</button></td>
                 <td className="p-3">{heistTypeLabel(x.heist_type as never)}</td>
                 <td className="num p-3">{rupiah(Number(x.gross))}</td><td className="num p-3">{rupiah(x.gross - x.net)}</td><td className="num p-3">{rupiah(Number(x.net))}</td>
-                <td className="p-3">{STATUS[x.status]} {can && x.status === "pending" && <button className="btn btn-primary" disabled={busy} onClick={async () => { if (await confirm({ title: "Uang sudah dicuci?", message: `${rupiah(Number(x.net))} masuk ke saldo kas.`, confirmLabel: "Konfirmasi Sudah Dicuci" })) void run("kas_wash", { p_id: x.id }, "Saldo kas bertambah."); }}>Konfirmasi</button>}</td>
+                <td className="p-3">{STATUS[x.status]} {canWash && x.status === "pending" && <button className="btn btn-primary" disabled={busy} onClick={async () => { if (await confirm({ title: "Uang sudah dicuci?", message: `${rupiah(Number(x.net))} masuk ke saldo kas.`, confirmLabel: "Konfirmasi Sudah Dicuci" })) void run("kas_wash", { p_id: x.id }, "Saldo kas bertambah."); }}>Konfirmasi</button>}</td>
               </tr>,
               open === x.id && (
                 <tr key={x.id + "d"}><td colSpan={6} className="whitespace-normal p-3 text-muted">
                   ID {x.id}. Dicatat {x.by_name}. Dicuci: {x.washed_at ? formatDateTime(x.washed_at) : "belum"}. {x.note}
-                  {can && x.status !== "void" && <button className="btn btn-ghost ml-2 text-danger" onClick={() => cancel(x.id)}>Batalkan</button>}
-                  {owner && x.status !== "void" && <button className="btn btn-ghost ml-2" onClick={() => correct(x)}>Koreksi</button>}
+                  {canCorrect && x.status !== "void" && <button className="btn btn-ghost ml-2 text-danger" onClick={() => cancel(x.id)}>Batalkan</button>}
+                  {canCorrect && x.status !== "void" && <button className="btn btn-ghost ml-2" onClick={() => correct(x)}>Koreksi</button>}
                 </td></tr>
               ),
             ])}
@@ -163,11 +170,11 @@ export default function TreasuryPage() {
       {d.buys.map((b) => (
         <p key={b.id} className="flex flex-wrap items-center gap-2 border-t border-line py-2 text-sm">
           <span>{formatDateTime(b.created_at)}, {b.by_name}: {b.qty} {b.item}</span><span className="num text-danger">{rupiah(Number(b.total))}</span>
-          {b.void ? <span>Dibatalkan</span> : can && <button className="btn-icon !w-auto px-2" onClick={() => cancel(b.id)}>Batalkan</button>}
+          {b.void ? <span>Dibatalkan</span> : canCorrect && <button className="btn-icon !w-auto px-2" onClick={() => cancel(b.id)}>Batalkan</button>}
         </p>
       ))}
 
-      {can && (
+      {canBuy && (
         <>
           <h2 className="mb-2 mt-8 font-display text-xl font-semibold">Aktivitas kas</h2>
           {d.log.map((l) => <p key={l.id} className="break-all text-sm text-muted">{formatDateTime(l.at)}, {l.actor_name ?? "sistem"}: {l.action} {Object.entries(l.detail ?? {}).map(([k, v]) => `${k} ${v}`).join(", ")}</p>)}

@@ -8,8 +8,10 @@ import { PayoutSummary } from "@/components/payout-panel";
 import { FlowBar, ResultTable, SaveButton } from "@/components/result-parts";
 import { AnimatedNumber, Badge, IssueList, PageHeader } from "@/components/ui";
 import { heistTypeLabel } from "@/lib/heist-types";
+import { useAuth } from "@/components/auth";
+import { MemberDashboard, OwnerStrip, TreasuryDashboard } from "@/components/role-dashboards";
 
-export default function DashboardPage() {
+function HeistDashboard() {
   const { draft, calc, data } = useStore();
 
   const ledger: { label: string; hint?: string; value: number; kind?: "count"; sign?: "-"; strong?: boolean }[] = [
@@ -115,6 +117,18 @@ export default function DashboardPage() {
           Buka riwayat
         </Link>
       </section>
+    </>
+  );
+}
+
+export default function DashboardPage() {
+  const auth = useAuth();
+  if (auth?.role === "treasurer" || auth?.role === "viewer") return <TreasuryDashboard readOnly={auth.role === "viewer"} />;
+  if (auth?.role === "member") return <MemberDashboard />;
+  return (
+    <>
+      {auth?.role === "owner" && <OwnerStrip />}
+      <HeistDashboard />
     </>
   );
 }

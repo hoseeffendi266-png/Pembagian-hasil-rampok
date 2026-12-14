@@ -2,6 +2,8 @@
 
 import { Check, Pencil, Plus, Trash2, UserRound, Users, Wrench, X } from "lucide-react";
 import { useState } from "react";
+import { useLoad, type Row } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 import { useFeedback } from "@/components/feedback";
 import Link from "next/link";
 import { Badge, Callout, EmptyState, PageHeader } from "@/components/ui";
@@ -9,7 +11,10 @@ import { HEIST_TYPES, slotsLeft } from "@/lib/heist-types";
 import { useStore } from "@/lib/store";
 
 export default function ParticipantsPage() {
-  const { draft, addParticipant, renameParticipant, removeParticipant } = useStore();
+  const { draft, addParticipant, renameParticipant, removeParticipant, setParticipantUser } = useStore();
+  const { data: members } = useLoad(async () => ((await supabase!.rpc("member_directory")).data ?? []) as Row[], [] as Row[]);
+  const [account, setAccount] = useState("");
+  const free = (current?: string | null) => members.filter((m) => m.id === current || !draft.participants.some((p) => p.userId === m.id));
   const { confirm, toast } = useFeedback();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -27,9 +32,10 @@ export default function ParticipantsPage() {
   const buyers = new Set(draft.purchases.map((p) => p.participantId));
 
   const add = () => {
-    const r = addParticipant(name);
+    const r = addParticipant(name, account || null);
     if (r.ok) {
       setName("");
+      setAccount("");
       setError("");
       if (info && count + 1 >= info.max) toast(`Batas maksimal peserta ${info.label} tercapai (${info.max}/${info.max}).`, "warn");
     } else {
@@ -131,6 +137,15 @@ export default function ParticipantsPage() {
                 <Plus className="size-4" /> Tambah
               </button>
             </div>
+            {members.length > 0 && (
+              <div className="mt-3">
+                <label htmlFor="pacc" className="label">Hubungkan ke akun member (opsional)</label>
+                <select id="pacc" className="field" value={account} disabled={noType || full} onChange={(e) => { setAccount(e.target.value); const m = members.find((x) => x.id === e.target.value); if (m) setName(m.name); }}>
+                  <option value="">Tanpa akun (tidak bisa menerima saldo pribadi)</option>
+                  {free().map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </div>
+            )}
             {error && <p className="mt-2 text-sm text-danger">{error}</p>}
             {info && full && !over && <p className="mt-2 text-sm text-warn">Batas maksimal {info.max} peserta ({info.label}) tercapai. Hapus satu peserta untuk menambah yang baru.</p>}
           </form>
@@ -174,6 +189,12 @@ export default function ParticipantsPage() {
                         <Badge>
                           <Wrench className="size-3" /> Beli alat
                         </Badge>
+                      )}
+                      {members.length > 0 && (
+                        <select className="field ml-auto w-auto max-w-36 py-1 text-xs" aria-label={`Akun member untuk ${p.name}`} value={p.userId ?? ""} onChange={(e) => { const r = setParticipantUser(p.id, e.target.value || null); if (!r.ok) toast(r.error, "warn"); }}>
+                          <option value="">Tanpa akun</option>
+                          {free(p.userId).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                        </select>
                       )}
                     </div>
                   )}

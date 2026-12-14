@@ -2,11 +2,17 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 
-export type Role = "owner" | "secretary" | "treasurer" | "viewer";
-type Me = { name: string; role: Role | null; status: string };
-const Ctx = createContext<{ role: Role; name: string } | null>(null);
+import { can, type Permission, type Role } from "@/lib/permissions";
+export type { Role };
+type Me = { id: string; name: string; role: Role | null; status: string };
+const Ctx = createContext<{ role: Role; name: string; id: string } | null>(null);
 /** null = mode lokal */
 export const useAuth = () => useContext(Ctx);
+/** Boleh melakukan aksi ini? Mode lokal (tanpa Supabase) = pemilik perangkat, semua boleh. */
+export function useCan(perm: Permission): boolean {
+  const a = useContext(Ctx);
+  return a ? can(a.role, perm) : true;
+}
 export const logout = async () => { await supabase?.auth.signOut(); location.href = "/"; };
 
 function explain(code = "", message = "") {
@@ -39,12 +45,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const load = async () => {
     const { data } = await supabase!.auth.getSession();
     if (!data.session) return setMe(null);
-    const r = await supabase!.from("profiles").select("name,role,status").eq("id", data.session.user.id).single();
+    const r = await supabase!.from("profiles").select("id,name,role,status").eq("id", data.session.user.id).single();
     setMe(r.data ?? null);
   };
   useEffect(() => { if (supabase) void load(); }, []);
   if (!supabase) return children;
-  if (me?.status === "active" && me.role) return <Ctx.Provider value={{ role: me.role, name: me.name }}>{children}</Ctx.Provider>;
+  if (me?.status === "active" && me.role) return <Ctx.Provider value={{ role: me.role, name: me.name, id: me.id }}>{children}</Ctx.Provider>;
   return (
     <main className="mx-auto grid min-h-dvh max-w-sm content-center gap-3 p-5">
       <h1 className="font-display text-3xl font-bold">Bagi Rampokan</h1>

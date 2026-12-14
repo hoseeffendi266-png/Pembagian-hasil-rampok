@@ -38,6 +38,8 @@ let prev: Map<string, string> | null = null;
 let queue = Promise.resolve();
 let canUpload = false;
 export const setCanUpload = (v: boolean) => (canUpload = v);
+/** Tunggu sampai perubahan terakhir selesai dikirim ke server (dipakai sebelum memanggil fungsi yang membaca data heist di server). */
+export const flushUploads = () => queue;
 
 /** Riwayat heist dibagi lewat Supabase; draf dan harga alat tetap di perangkat. Hak tulis ditegakkan RLS. */
 const sharedAdapter: StorageAdapter = {

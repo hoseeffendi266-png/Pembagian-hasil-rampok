@@ -72,7 +72,7 @@ export function sanitizeHeist(raw: unknown): Heist | null {
       // data lama (sebelum fitur checklist) tidak punya status: dianggap belum dibagikan
       const paidAt = isoOrNull(p.paidAt);
       const paidAmount = paidAt && typeof p.paidAmount === "number" && Number.isFinite(p.paidAmount) ? int(p.paidAmount, 0, MAX_MONEY, 0) : null;
-      return { id: str(p.id, 60) || uid(), name: str(p.name, 40), paidAt, paidAmount };
+      return { id: str(p.id, 60) || uid(), name: str(p.name, 40), userId: str(p.userId, 60) || null, paidAt, paidAmount };
     })
     .filter((p) => p.name && !seen.has(p.id) && seen.add(p.id))
     // pagar pembersih saja; kelebihan peserta terhadap batas jenis heist tidak dihapus diam-diam, tetapi ditandai tidak valid oleh calculate()

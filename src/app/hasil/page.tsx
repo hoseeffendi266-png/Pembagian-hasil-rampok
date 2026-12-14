@@ -8,10 +8,11 @@ import { AnimatedNumber, Badge, IssueList, PageHeader } from "@/components/ui";
 import { heistTypeLabel } from "@/lib/heist-types";
 import { LootPanel } from "@/components/loot";
 import { TreasuryReminder } from "@/components/treasury-reminder";
+import { AllocationPanel } from "@/components/allocation";
 import { useStore } from "@/lib/store";
 
 export default function ResultPage() {
-  const { draft, calc, isSaved } = useStore();
+  const { draft, calc, isSaved, dirty } = useStore();
   return (
     <>
       <PageHeader
@@ -57,9 +58,17 @@ export default function ResultPage() {
         Centang peserta yang sudah menerima uangnya. Checklist hanya mencatat status dan tidak mengubah nominal.
         {!isSaved && " Status tersimpan otomatis di perangkat ini; klik “Simpan ke riwayat” agar rampokan tercatat di Riwayat."}
       </p>
-      <PayoutTable heist={draft} calc={calc} />
+      <div id="checklist" className="scroll-mt-20">
+        <PayoutTable heist={draft} calc={calc} />
+      </div>
 
-      <LootPanel heist={draft} />
+      <div id="alokasi-saldo" className="scroll-mt-20">
+        <AllocationPanel key={draft.id} heist={draft} unsaved={!isSaved || dirty} />
+      </div>
+
+      <div id="loot" className="scroll-mt-20">
+        <LootPanel heist={draft} />
+      </div>
 
       {calc.purchaseLines.length > 0 && (
         <>

@@ -6,7 +6,7 @@ import { formatDateTime } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
 type Row = Record<string, any>;
-const ROLES = [["", "Belum ada role"], ["secretary", "Sekretaris"], ["treasurer", "Bendahara"], ["viewer", "Viewer"]];
+const ROLES = [["", "Belum ada role"], ["secretary", "Sekretaris"], ["treasurer", "Bendahara"], ["member", "Member"], ["viewer", "Viewer (baca saja)"]];
 const STATUS = [["pending", "Menunggu"], ["active", "Aktif"], ["rejected", "Ditolak"], ["disabled", "Nonaktif"]];
 
 export default function AccountsPage() {
