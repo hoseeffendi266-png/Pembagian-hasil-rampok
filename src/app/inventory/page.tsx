@@ -39,7 +39,7 @@ function ItemCard({ item, onChanged }: { item: InvItem; onChanged: () => Promise
         <img src={toolImage(item.name)} alt={item.name} className="size-16 shrink-0" />
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg font-semibold">{item.name}</h2>
-          <p className="num text-sm text-muted">Harga {rupiah(item.price)}</p>
+          <p className="num text-sm text-muted">{item.price > 0 ? `Harga ${rupiah(item.price)}` : "Stok ditambah manual"}</p>
         </div>
         <div className="text-right">
           <p className={`num font-display text-4xl font-bold ${item.stock === 0 ? "text-danger" : "text-accent"}`}>{item.stock}</p>
@@ -92,7 +92,7 @@ function ItemCard({ item, onChanged }: { item: InvItem; onChanged: () => Promise
           <button className="btn btn-ghost" disabled={busy || amount === 0 || (mode === "koreksi" && !reason.trim())}>{mode === "tambah" ? "Simpan penambahan" : "Simpan koreksi"}</button>
         </form>
       )}
-      {canBuy && (
+      {canBuy && item.price > 0 && (
         <Link href="/treasury#alat" className="inline-flex items-center gap-2 text-sm text-accent underline-offset-2 hover:underline">
           <Wallet className="size-4" /> Beli dengan kas (stok bertambah otomatis)
         </Link>

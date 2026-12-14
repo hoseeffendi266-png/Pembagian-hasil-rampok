@@ -34,6 +34,7 @@ const OWNER_NAV: NavItem[] = [
   { href: "/riwayat", label: "Riwayat", icon: History },
   { href: "/treasury", label: "Treasury", short: "Kas", icon: Wallet, section: "Keuangan & Stok" },
   { href: "/inventory", label: "Inventory Management", short: "Inventory", icon: Package, needsDb: true },
+  { href: "/tasks", label: "Tasks", icon: ListChecks, needsDb: true },
   { href: "/permintaan", label: "Item Requests", short: "Request", icon: Inbox, needsDb: true },
   { href: "/saldo", label: "Personal Balances", icon: PiggyBank, needsDb: true },
   { href: "/akun", label: "User Management", icon: UserCog, needsDb: true, section: "Admin" },
@@ -49,6 +50,7 @@ const SECRETARY_NAV: NavItem[] = [
   { href: "/hasil#loot", label: "Pembagian Loot", icon: Gem },
   { href: "/hasil#checklist", label: "Checklist Pembayaran", icon: ListChecks },
   { href: "/alokasi", label: "Personal Balance Allocation", icon: HandCoins },
+  { href: "/tasks", label: "Info Task", icon: ListChecks, needsDb: true },
   { href: "/riwayat", label: "Daftar & Riwayat Heist", short: "Riwayat", icon: History },
 ];
 const TREASURER_NAV: NavItem[] = [
@@ -58,6 +60,7 @@ const TREASURER_NAV: NavItem[] = [
   { href: "/treasury", label: "Saldo Kas", short: "Kas", icon: Wallet },
   { href: "/treasury#alat", label: "Pembelian Alat", icon: Wrench },
   { href: "/inventory", label: "Inventory Stock", short: "Stok", icon: Package },
+  { href: "/tasks", label: "Tasks", icon: ListChecks, needsDb: true },
   { href: "/permintaan", label: "Item Requests", short: "Request", icon: Inbox },
   { href: "/inventory/riwayat", label: "Inventory History", icon: History },
   { href: "/saldo", label: "Personal Balance Overview", short: "Saldo", icon: PiggyBank },
@@ -67,6 +70,7 @@ const MEMBER_NAV: NavItem[] = [
   { href: "/saldo", label: "My Balance", short: "Saldo", icon: PiggyBank },
   { href: "/riwayat", label: "My Heist History", short: "Heist", icon: History },
   { href: "/inventory", label: "Inventory", icon: Package },
+  { href: "/tasks", label: "Tasks", icon: ListChecks, needsDb: true },
   { href: "/permintaan", label: "My Item Requests", short: "Request", icon: Inbox },
   { href: "/profil", label: "My Profile", short: "Profil", icon: UserRound },
 ];

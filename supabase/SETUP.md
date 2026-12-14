@@ -27,3 +27,6 @@ Setelah menjalankan roles.sql:
 - Tabel lama tetap bernama `t_deposits`, `t_purchases`, `t_ledger`, `audit_log` (tidak diganti nama agar data lama aman).
 
 Uji SQL di Postgres lokal: `supabase/tests/run-local.sh` (tiruan Supabase auth; 125 pemeriksaan per role).
+
+## Task Request
+Setelah roles.sql, jalankan `supabase/tasks.sql` di SQL Editor Supabase.
