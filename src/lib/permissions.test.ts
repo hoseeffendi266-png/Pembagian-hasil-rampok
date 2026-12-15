@@ -65,4 +65,8 @@ test("akses halaman per role", () => {
   assert.ok(canOpenPath("member", "/saldo") && canOpenPath("treasurer", "/saldo") && !canOpenPath("secretary", "/saldo"));
   assert.ok(canOpenPath("viewer", "/riwayat") && canOpenPath("viewer", "/treasury") && !canOpenPath("viewer", "/permintaan"));
   assert.ok(canOpenPath("owner", "/akun") && canOpenPath("owner", "/laporan") && canOpenPath("owner", "/inventory/riwayat"));
+  // System Management (reset data operasional): khusus Owner
+  assert.ok(canOpenPath("owner", "/sistem"));
+  for (const r of ["secretary", "treasurer", "member", "viewer"] as const) assert.ok(!canOpenPath(r, "/sistem"), `${r} tidak boleh membuka /sistem`);
+  assert.ok(!canOpenPath(null, "/sistem"));
 });

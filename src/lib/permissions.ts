@@ -65,6 +65,6 @@ export function canOpenPath(role: Role | null, path: string): boolean {
   if (path.startsWith("/payout")) return c("WEEKLY_PAYOUT_READ");
   if (path.startsWith("/transaksi")) return c("PERSONAL_BALANCE_READ");
   if (path.startsWith("/saldo")) return c("OWN_BALANCE_READ") || c("PERSONAL_BALANCE_READ");
-  if (["/akun", "/pengaturan", "/laporan"].some((p) => path.startsWith(p))) return c("FULL_ACCESS");
+  if (["/akun", "/pengaturan", "/laporan", "/sistem"].some((p) => path.startsWith(p))) return c("FULL_ACCESS");
   return true;
 }

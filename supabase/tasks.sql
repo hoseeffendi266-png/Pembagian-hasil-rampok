@@ -94,3 +94,5 @@ create policy r on heist_tasks for select using(my_role() is not null);
 create policy r on task_requests for select using(user_id=auth.uid() or has_perm('INVENTORY_REQUEST_APPROVE'));
 revoke execute on function task_request(uuid,text,text), task_step(uuid,text,text), task_save(text,jsonb), item_returnable(text,boolean) from public, anon;
 grant execute on function task_request(uuid,text,text), task_step(uuid,text,text), task_save(text,jsonb), item_returnable(text,boolean) to authenticated;
+
+notify pgrst, 'reload schema';

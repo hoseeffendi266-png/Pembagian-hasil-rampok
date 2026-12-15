@@ -88,8 +88,17 @@ create table if not exists public.personal_balance_audit_logs(
   user_id uuid, ref_id uuid, amount bigint, reason text, detail jsonb);
 
 -- 4. Riwayat keuangan tidak boleh diubah atau dihapus ----------------------------------------------------
+-- Satu-satunya pengecualian: DELETE yang dijalankan oleh fungsi ops_reset() milik Owner (reset.sql).
+-- Penanda hanya berlaku di dalam transaksi itu dan hanya untuk role pemilik fungsi (bukan authenticated/anon).
+-- UPDATE dan TRUNCATE tetap selalu ditolak.
+create or replace function public.ops_reset_active() returns boolean language sql stable as
+$$ select coalesce(current_setting('app.ops_reset', true),'')='on' and current_user not in ('authenticated','anon','authenticator','service_role') $$;
+
 create or replace function public.pb_immutable() returns trigger language plpgsql as $$
-begin raise exception 'Riwayat transaksi keuangan tidak boleh diubah atau dihapus'; end $$;
+begin
+  if tg_op='DELETE' and public.ops_reset_active() then return old; end if;
+  raise exception 'Riwayat transaksi keuangan tidak boleh diubah atau dihapus';
+end $$;
 do $$ declare t text; begin
   foreach t in array array['personal_balance_ledger','withdrawal_payments','weekly_payout_details','weekly_payouts','personal_balance_audit_logs'] loop
     execute format('drop trigger if exists %I on public.%I', t||'_immutable', t);
@@ -102,6 +111,7 @@ end $$;
 -- permintaan: tidak bisa dihapus; nominal/pemilik tidak bisa diubah; status hanya maju
 create or replace function public.wd_guard() returns trigger language plpgsql as $$
 begin
+  if tg_op='DELETE' and public.ops_reset_active() then return old; end if;   -- hanya ops_reset() (reset.sql)
   if tg_op='DELETE' or tg_op='TRUNCATE' then raise exception 'Riwayat transaksi keuangan tidak boleh diubah atau dihapus'; end if;
   if new.id<>old.id or new.user_id<>old.user_id or new.amount<>old.amount or new.source<>old.source or new.category<>old.category
      or new.reason<>old.reason or new.created_at<>old.created_at then

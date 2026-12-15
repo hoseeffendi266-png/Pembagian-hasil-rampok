@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, Banknote, BarChart3, CalendarCheck, Clock3, Gem, HandCoins, History, Inbox, LayoutDashboard, ListChecks, Package, PiggyBank, PlusCircle, Receipt, Settings, ShieldCheck, UserCog, UserRound, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, Banknote, BarChart3, CalendarCheck, Clock3, Gem, HandCoins, History, Inbox, LayoutDashboard, ListChecks, Package, PiggyBank, PlusCircle, Receipt, Settings, ShieldAlert, ShieldCheck, UserCog, UserRound, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -44,6 +44,7 @@ const OWNER_NAV: NavItem[] = [
   { href: "/payout", label: "Weekly Payout", short: "Payout", icon: CalendarCheck, needsDb: true },
   { href: "/transaksi", label: "Transaction History", short: "Transaksi", icon: Receipt, needsDb: true },
   { href: "/akun", label: "User Management", icon: UserCog, needsDb: true, section: "Admin" },
+  { href: "/sistem", label: "System Management", icon: ShieldAlert, needsDb: true },
   { href: "/laporan", label: "Reports", icon: BarChart3, needsDb: true },
   { href: "/pengaturan", label: "Settings (Harga Alat)", icon: Settings },
 ];
