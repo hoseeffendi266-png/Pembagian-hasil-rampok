@@ -1,9 +1,10 @@
 "use client";
 
-import { Banknote, Bell, Inbox, Package, PiggyBank, PlusCircle, Wallet, Wrench } from "lucide-react";
+import { ArrowDownToLine, Banknote, Bell, CalendarCheck, Inbox, Package, PiggyBank, PlusCircle, Wallet, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useCan } from "@/components/auth";
 import { useFeedback } from "@/components/feedback";
+import { Stat } from "@/components/balance-parts";
 import { AnimatedNumber, Badge, EmptyState, PageHeader } from "@/components/ui";
 import { NEEDS_DB, loadInventory, toolImage, useLoad, type InvItem, type Row } from "@/lib/db";
 import { formatDateTime, rupiah } from "@/lib/format";
@@ -26,6 +27,39 @@ export function StockGrid({ items, href = "/inventory", cta }: { items: InvItem[
         </Link>
       ))}
     </div>
+  );
+}
+
+/** Ringkasan Personal Balance untuk Bendahara/Owner. Angka dari database; terpisah dari saldo kas bersama. */
+export function BalanceSummary() {
+  const canSee = useCan("PERSONAL_BALANCE_READ");
+  const { data: d } = useLoad(
+    async () => {
+      const r = await supabase!.rpc("pb_dashboard");
+      if (r.error) throw new Error(r.error.message);
+      return ((r.data as Row[])[0] ?? {}) as Row;
+    },
+    {} as Row,
+  );
+  if (!supabase || !canSee) return null;
+  const n = (k: string) => Number(d[k] ?? 0);
+  return (
+    <section className="mt-8">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-xl font-semibold">Saldo pribadi member</h2>
+        <div className="flex gap-4 text-sm">
+          <Link href="/withdrawal" className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"><ArrowDownToLine className="size-4" /> Withdrawal Requests</Link>
+          <Link href="/payout" className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"><CalendarCheck className="size-4" /> Weekly Payout</Link>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Stat label="Total saldo seluruh member" value={rupiah(n("total_balance"))} />
+        <Stat label="Withdrawal menunggu persetujuan" value={n("pending_count")} tone={n("pending_count") ? "warn" : undefined} hint={rupiah(n("pending_amount"))} />
+        <Stat label="Saldo yang sudah dicadangkan" value={rupiah(n("total_reserved"))} />
+        <Stat label="Pembayaran mingguan (minggu ini)" value={rupiah(n("weekly_paid"))} tone="accent" />
+        <Stat label="Pembayaran belum diselesaikan" value={n("unsettled")} tone={n("unsettled") ? "warn" : undefined} hint="member masih punya sisa" />
+      </div>
+    </section>
   );
 }
 
@@ -85,6 +119,8 @@ export function TreasuryDashboard({ readOnly }: { readOnly?: boolean }) {
         </Link>
       </div>
 
+      {!readOnly && <BalanceSummary />}
+
       <div className="mb-3 mt-8 flex items-baseline justify-between">
         <h2 className="font-display text-xl font-semibold">Stok perlengkapan <span className="num text-base font-normal text-muted">({stockTotal} pcs)</span></h2>
         <Link href="/inventory" className="text-sm text-accent underline-offset-2 hover:underline">Kelola stok</Link>
@@ -95,6 +131,15 @@ export function TreasuryDashboard({ readOnly }: { readOnly?: boolean }) {
 }
 
 export function OwnerStrip() {
+  return (
+    <>
+      <OwnerCards />
+      <div className="-mt-2 mb-6"><BalanceSummary /></div>
+    </>
+  );
+}
+
+function OwnerCards() {
   const { data: d } = useLoad(
     async () => {
       const [led, inv, req] = await Promise.all([supabase!.from("t_ledger").select(), loadInventory(), supabase!.from("inventory_requests").select().eq("status", "pending")]);
@@ -133,7 +178,7 @@ export function MemberDashboard() {
         supabase!.from("inventory_requests").select().eq("status", "pending"),
       ]);
       return {
-        balance: Number((acc.data as Row | null)?.balance ?? 0),
+        balance: Math.max(0, Number((acc.data as Row | null)?.balance ?? 0) - Number((acc.data as Row | null)?.reserved ?? 0)),
         history: ((hist.data ?? []) as Row[]).slice(0, 4),
         notes: (notes.data ?? []) as Row[],
         items: inv,
@@ -149,11 +194,12 @@ export function MemberDashboard() {
     <>
       <PageHeader title="My Dashboard" description="Saldo pribadi, heist yang kamu ikuti, dan perlengkapan yang bisa diminta." />
       <section className="card p-6 sm:p-8">
-        <p className="flex items-center gap-2 text-sm text-muted"><PiggyBank className="size-4" /> Saldo pribadi</p>
+        <p className="flex items-center gap-2 text-sm text-muted"><PiggyBank className="size-4" /> Saldo pribadi tersedia</p>
         <p className="mt-1 font-display text-5xl font-bold text-accent sm:text-6xl">{loading ? "…" : <AnimatedNumber value={d.balance} />}</p>
         <div className="mt-5 flex flex-wrap gap-2">
+          <Link href="/saldo#request" className="btn btn-primary"><ArrowDownToLine className="size-4" /> Request Withdrawal</Link>
           <Link href="/saldo" className="btn btn-ghost">Lihat riwayat saldo</Link>
-          <Link href="/inventory" className="btn btn-primary"><Package className="size-4" /> Request barang</Link>
+          <Link href="/inventory" className="btn btn-ghost"><Package className="size-4" /> Request barang</Link>
         </div>
       </section>
 

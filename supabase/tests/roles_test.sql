@@ -159,9 +159,12 @@ select t_eq('E9b Vincent tidak punya ledger', $q$select count(*) from personal_b
 :as_tre
 select t_eq('E10 bendahara melihat ringkasan semua saldo', $q$select count(*) from pb_overview() where balance>0$q$, '2');
 select t_fail('E11 bendahara tidak bisa menulis ledger langsung', $q$insert into personal_balance_ledger(user_id,kind,amount) values(gen_random_uuid(),'koreksi',5)$q$, 'denied');
+select t_fail('E11b bendahara tidak bisa koreksi saldo (khusus Owner)', format($q$select pb_correct(%L,-1000,'x')$q$, :'mario'), 'berwenang');
+:as_owner
 select t_fail('E12 koreksi tanpa alasan ditolak', format($q$select pb_correct(%L,-1000,'')$q$, :'mario'), 'Alasan');
 select t_ok('E13 koreksi -5000 dengan alasan', format($q$select pb_correct(%L,-5000,'salah ketik')$q$, :'mario'));
 select t_fail('E14 koreksi yang membuat saldo minus ditolak', format($q$select pb_correct(%L,-999999,'x')$q$, :'mario'), 'minus');
+:as_tre
 select t_fail('E15 bendahara tidak bisa mengalokasikan saldo heist', format($q$select pb_allocate('h1', %L::jsonb)$q$, jsonb_build_array(jsonb_build_object('user_id',:'mario','amount',1))::text), 'berwenang');
 :as_mario
 select t_eq('E16 saldo Mario setelah koreksi = 25000', $q$select balance from personal_balance_accounts$q$, '25000');

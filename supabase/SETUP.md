@@ -26,7 +26,20 @@ Setelah menjalankan roles.sql:
 - Agar peserta bisa menerima saldo pribadi, hubungkan nama peserta ke akun member di halaman **Peserta** ("Hubungkan ke akun member"), simpan heist ke riwayat, lalu isi **Alokasi Saldo Pribadi** di Hasil Pembagian.
 - Tabel lama tetap bernama `t_deposits`, `t_purchases`, `t_ledger`, `audit_log` (tidak diganti nama agar data lama aman).
 
-Uji SQL di Postgres lokal: `supabase/tests/run-local.sh` (tiruan Supabase auth; 125 pemeriksaan per role).
+Uji SQL di Postgres lokal: `supabase/tests/run-local.sh` (tiruan Supabase auth; 126 pemeriksaan role/RLS + 173 pemeriksaan withdrawal & payout) dan `supabase/tests/concurrency.sh` (11 pemeriksaan balapan antar sesi). Atau `npm run test:db`.
 
 ## Task Request
 Setelah roles.sql, jalankan `supabase/tasks.sql` di SQL Editor Supabase.
+
+## Heist Vault
+Setelah roles.sql, jalankan `supabase/vault.sql` di SQL Editor Supabase.
+
+## Withdrawal Saldo Pribadi & Weekly Payout
+Setelah roles.sql, jalankan **`supabase/payout.sql`** di SQL Editor Supabase (aman diulang). Jalankan ulang file ini bila suatu saat `roles.sql` dijalankan lagi, karena roles.sql menimpa tabel izin dan fungsi saldo lama.
+
+Yang ditambahkan: tabel `withdrawal_requests`, `withdrawal_payments`, `weekly_payouts`, `weekly_payout_details`, `personal_balance_audit_logs`; kolom `reserved` pada `personal_balance_accounts`; jenis ledger baru `penarikan` dan `payout mingguan`; izin baru untuk Bendahara dan Member.
+
+Perubahan perilaku yang perlu diketahui:
+- **Koreksi saldo (Adjustment) kini khusus Owner.** Bendahara tidak lagi punya `PERSONAL_BALANCE_CORRECT`; ia memakai Manual Withdrawal untuk mengurangi saldo yang sudah diserahkan.
+- Koreksi negatif dan pengurangan alokasi menghormati saldo yang dicadangkan (hanya saldo tersedia yang bisa dikurangi).
+- Riwayat saldo (ledger, pembayaran, payout, audit log) tidak bisa diubah atau dihapus, bahkan lewat SQL biasa (trigger menolaknya).
