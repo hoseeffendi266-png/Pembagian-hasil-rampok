@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Info, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Info, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Calculation } from "@/lib/calc";
 import { MAX_MONEY } from "@/lib/defaults";
@@ -11,7 +11,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{description}</p>}
+        <div className="gold-rule mt-3 w-40" aria-hidden="true" />
+        {description && <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -66,7 +67,7 @@ export function AnimatedNumber({ value, className = "" }: { value: number; class
   const current = useRef(value);
 
   useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduce";
     if (reduce || current.current === value) {
       current.current = value;
       setShown(value);
@@ -126,37 +127,7 @@ export function MoneyInput({
   );
 }
 
-export function Badge({ children, tone = "accent" }: { children: ReactNode; tone?: "accent" | "muted" | "warn" | "danger" }) {
-  const cls = tone === "accent" ? "bg-accent/15 text-accent" : tone === "warn" ? "bg-warn/15 text-warn" : tone === "danger" ? "bg-danger/15 text-danger" : "bg-panel2 text-muted";
+export function Badge({ children, tone = "accent" }: { children: ReactNode; tone?: "accent" | "muted" | "warn" }) {
+  const cls = tone === "accent" ? "bg-accent/15 text-accent" : tone === "warn" ? "bg-warn/15 text-warn" : "bg-panel2 text-muted";
   return <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${cls}`}>{children}</span>;
-}
-
-/** Dialog sederhana: Esc dan klik di luar menutup. Konten diberi form/tombolnya sendiri. */
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:items-center" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
-        className={`pop my-auto w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-2xl border border-line bg-panel p-5 shadow-2xl sm:p-6`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <h2 id="modal-title" className="font-display text-lg font-semibold">
-            {title}
-          </h2>
-          <button type="button" className="btn-icon -mr-2 -mt-1" aria-label="Tutup" onClick={onClose}>
-            <X className="size-4" />
-          </button>
-        </div>
-        <div className="mt-4">{children}</div>
-      </div>
-    </div>
-  );
 }

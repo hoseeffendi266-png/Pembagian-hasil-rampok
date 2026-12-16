@@ -9,7 +9,7 @@ import { FlowBar, ResultTable, SaveButton } from "@/components/result-parts";
 import { AnimatedNumber, Badge, IssueList, PageHeader } from "@/components/ui";
 import { heistTypeLabel } from "@/lib/heist-types";
 import { useAuth } from "@/components/auth";
-import { MemberDashboard, OwnerStrip, TreasuryDashboard } from "@/components/role-dashboards";
+import { MemberDashboard, OwnerDashboard, SecretaryQuickActions, TreasuryDashboard } from "@/components/role-dashboards";
 
 function HeistDashboard() {
   const { draft, calc, data } = useStore();
@@ -127,7 +127,8 @@ export default function DashboardPage() {
   if (auth?.role === "member") return <MemberDashboard />;
   return (
     <>
-      {auth?.role === "owner" && <OwnerStrip />}
+      {auth?.role === "owner" && <OwnerDashboard />}
+      {auth?.role === "secretary" && <SecretaryQuickActions />}
       <HeistDashboard />
     </>
   );

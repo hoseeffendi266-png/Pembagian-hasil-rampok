@@ -121,7 +121,7 @@ export default function TreasuryPage() {
           const total = n * i.price;
           return (
             <div key={i.name} className="card grid gap-2 p-4">
-              <p className="flex items-center justify-between gap-2 font-semibold"><span className="flex items-center gap-2"><img src={toolImage(i.name)} alt="" className="size-8" />{i.name}</span><span className="num">{rupiah(i.price)}</span></p>
+              <p className="flex items-center justify-between gap-2 font-semibold"><span className="flex items-center gap-2"><img src={toolImage(i.name)} alt="" width={32} height={32} loading="lazy" className="size-8" />{i.name}</span><span className="num">{rupiah(i.price)}</span></p>
               <p className="num text-sm">Stok tim: <b className={(d.stock[i.name] ?? 0) === 0 ? "text-danger" : "text-accent"}>{d.stock[i.name] ?? 0}</b> pcs</p>
               <progress className="h-2 w-full accent-accent" aria-label={`Target ${i.name}`} max={i.price} value={Math.min(balance, i.price)} />
               <p className="num text-sm text-muted">{Math.min(100, Math.floor((balance / i.price) * 100))}%, saldo {rupiah(balance)}, kurang {rupiah(Math.max(0, i.price - balance))}. Total dibeli: {sum(bought.filter((b) => b.item === i.name), "qty")}</p>

@@ -11,9 +11,8 @@ export type Permission =
   | "PERSONAL_BALANCE_ALLOCATION" | "PERSONAL_BALANCE_READ" | "PERSONAL_BALANCE_CORRECT"
   | "TREASURY_READ" | "TREASURY_DEPOSIT_CREATE" | "TREASURY_LAUNDER_CONFIRM" | "TREASURY_PURCHASE" | "TREASURY_CORRECT"
   | "INVENTORY_READ" | "INVENTORY_UPDATE" | "INVENTORY_REQUEST_APPROVE" | "INVENTORY_REQUEST_REJECT"
-  | "OWN_PROFILE_READ" | "OWN_BALANCE_READ" | "OWN_HISTORY_READ" | "ITEM_REQUEST_CREATE" | "OWN_REQUEST_READ"
-  | "WITHDRAWAL_REQUEST_CREATE" | "WITHDRAWAL_REVIEW" | "WITHDRAWAL_APPROVE" | "WITHDRAWAL_REJECT" | "WITHDRAWAL_PAY" | "WITHDRAWAL_MANUAL"
-  | "WEEKLY_PAYOUT_READ" | "WEEKLY_PAYOUT_PAY";
+  | "SYSTEM_RESET"
+  | "OWN_PROFILE_READ" | "OWN_BALANCE_READ" | "OWN_HISTORY_READ" | "ITEM_REQUEST_CREATE" | "OWN_REQUEST_READ";
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   owner: ["FULL_ACCESS"],
@@ -21,10 +20,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   treasurer: [
     "TREASURY_READ", "TREASURY_DEPOSIT_CREATE", "TREASURY_LAUNDER_CONFIRM", "TREASURY_PURCHASE", "TREASURY_CORRECT",
     "INVENTORY_READ", "INVENTORY_UPDATE", "INVENTORY_REQUEST_APPROVE", "INVENTORY_REQUEST_REJECT",
-    "PERSONAL_BALANCE_READ", "HEIST_READ", "OWN_PROFILE_READ",
-    "WITHDRAWAL_REVIEW", "WITHDRAWAL_APPROVE", "WITHDRAWAL_REJECT", "WITHDRAWAL_PAY", "WITHDRAWAL_MANUAL", "WEEKLY_PAYOUT_READ", "WEEKLY_PAYOUT_PAY",
+    "PERSONAL_BALANCE_READ", "PERSONAL_BALANCE_CORRECT", "HEIST_READ", "OWN_PROFILE_READ",
   ],
-  member: ["OWN_PROFILE_READ", "OWN_BALANCE_READ", "OWN_HISTORY_READ", "INVENTORY_READ", "ITEM_REQUEST_CREATE", "OWN_REQUEST_READ", "WITHDRAWAL_REQUEST_CREATE"],
+  member: ["OWN_PROFILE_READ", "OWN_BALANCE_READ", "OWN_HISTORY_READ", "INVENTORY_READ", "ITEM_REQUEST_CREATE", "OWN_REQUEST_READ"],
   viewer: ["OWN_PROFILE_READ", "HEIST_READ", "TREASURY_READ", "INVENTORY_READ"],
 };
 
@@ -39,8 +37,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const ROLE_SUMMARY: Record<Role, string> = {
   owner: "Akses penuh ke seluruh modul.",
   secretary: "Mengelola heist: peserta, hasil, loot, pembagian, checklist, dan alokasi saldo pribadi.",
-  treasurer: "Mengelola kas bersama, pembelian alat, stok, persetujuan permintaan barang, withdrawal saldo pribadi, dan payout mingguan.",
-  member: "Melihat saldo pribadi, mengajukan withdrawal, riwayat keuangan dan heist sendiri, stok, dan mengajukan permintaan barang.",
+  treasurer: "Mengelola kas bersama, pembelian alat, stok, persetujuan permintaan barang, dan koreksi saldo.",
+  member: "Melihat saldo pribadi, riwayat heist sendiri, stok, dan mengajukan permintaan barang.",
   viewer: "Hanya melihat riwayat, kas, dan stok.",
 };
 
@@ -61,9 +59,6 @@ export function canOpenPath(role: Role | null, path: string): boolean {
   if (path.startsWith("/inventory/riwayat")) return c("INVENTORY_UPDATE");
   if (path.startsWith("/inventory")) return c("INVENTORY_READ");
   if (path.startsWith("/permintaan")) return c("OWN_REQUEST_READ") || c("INVENTORY_REQUEST_APPROVE");
-  if (path.startsWith("/withdrawal")) return c("WITHDRAWAL_REVIEW");
-  if (path.startsWith("/payout")) return c("WEEKLY_PAYOUT_READ");
-  if (path.startsWith("/transaksi")) return c("PERSONAL_BALANCE_READ");
   if (path.startsWith("/saldo")) return c("OWN_BALANCE_READ") || c("PERSONAL_BALANCE_READ");
   if (["/akun", "/pengaturan", "/laporan", "/sistem"].some((p) => path.startsWith(p))) return c("FULL_ACCESS");
   return true;

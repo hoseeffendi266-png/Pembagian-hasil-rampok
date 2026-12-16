@@ -18,9 +18,9 @@ export function PayoutSummary({ heist, calc, compact = false }: { heist: Heist; 
   const s = summarizePayout(heist, calc);
   const items: { label: string; value: number; money?: boolean; tone?: string }[] = [
     { label: "Total peserta", value: s.total },
-    { label: "Sudah menerima", value: s.paidCount, tone: "text-accent" },
+    { label: "Sudah menerima", value: s.paidCount, tone: "text-emerald" },
     { label: "Belum menerima", value: s.unpaidCount },
-    { label: "Uang sudah dibagikan", value: s.paidAmount, money: true, tone: "text-accent" },
+    { label: "Uang sudah dibagikan", value: s.paidAmount, money: true, tone: "text-emerald" },
     { label: "Uang belum dibagikan", value: s.unpaidAmount, money: true },
   ];
   return (
@@ -50,13 +50,13 @@ export function PayoutSummary({ heist, calc, compact = false }: { heist: Heist; 
         aria-valuemax={100}
         aria-valuenow={Math.round(s.percent)}
       >
-        <div className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out" style={{ width: `${s.percent}%` }} />
+        <div className="h-full rounded-full bg-emerald transition-[width] duration-500 ease-out" style={{ width: `${s.percent}%` }} />
       </div>
       <p className="num mt-2 text-sm text-muted">Progress: {percentId(s.percent)}</p>
 
       {compact ? (
         <p className="num mt-3 text-sm text-muted">
-          Sudah dibagikan <span className="font-medium text-accent">{rupiah(s.paidAmount)}</span> · belum <span className="font-medium text-fg">{rupiah(s.unpaidAmount)}</span>
+          Sudah dibagikan <span className="font-medium text-emerald">{rupiah(s.paidAmount)}</span> · belum <span className="font-medium text-fg">{rupiah(s.unpaidAmount)}</span>
         </p>
       ) : (
         <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -193,7 +193,7 @@ export function PayoutTable({ heist, calc }: { heist: Heist; calc: Calculation }
                     const paid = p.paidAt !== null;
                     const no = calc.rows.indexOf(r) + 1;
                     return (
-                      <tr key={r.participantId} className={`border-b border-line/60 last:border-0 ${paid ? "bg-accent/[0.04]" : ""}`}>
+                      <tr key={r.participantId} className={`border-b border-line/60 last:border-0 ${paid ? "bg-emerald/[0.06]" : ""}`}>
                         <td className="num px-4 py-3 text-muted">{no}</td>
                         <td className="px-4 py-3">
                           <span className="font-medium">{r.name}</span>
@@ -252,7 +252,7 @@ export function PayoutTable({ heist, calc }: { heist: Heist; calc: Calculation }
                 const paid = p.paidAt !== null;
                 const no = calc.rows.indexOf(r) + 1;
                 return (
-                  <li key={r.participantId} className={`px-4 py-4 ${paid ? "bg-accent/[0.04]" : ""}`}>
+                  <li key={r.participantId} className={`px-4 py-4 ${paid ? "bg-emerald/[0.06]" : ""}`}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">

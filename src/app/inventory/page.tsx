@@ -36,10 +36,10 @@ function ItemCard({ item, onChanged }: { item: InvItem; onChanged: () => Promise
     <article id={item.name.toLowerCase().replace(/\s+/g, "-")} className="card flex flex-col gap-4 p-5">
       <div className="flex items-center gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={toolImage(item.name)} alt={item.name} className="size-16 shrink-0" />
+        <img src={toolImage(item.name)} alt={item.name} width={64} height={64} loading="lazy" decoding="async" className="size-16 shrink-0" />
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg font-semibold">{item.name}</h2>
-          <p className="num text-sm text-muted">{item.price > 0 ? `Harga ${rupiah(item.price)}` : "Stok ditambah manual"}</p>
+          <p className="num text-sm text-muted">Harga {rupiah(item.price)}</p>
         </div>
         <div className="text-right">
           <p className={`num font-display text-4xl font-bold ${item.stock === 0 ? "text-danger" : "text-accent"}`}>{item.stock}</p>
@@ -92,7 +92,7 @@ function ItemCard({ item, onChanged }: { item: InvItem; onChanged: () => Promise
           <button className="btn btn-ghost" disabled={busy || amount === 0 || (mode === "koreksi" && !reason.trim())}>{mode === "tambah" ? "Simpan penambahan" : "Simpan koreksi"}</button>
         </form>
       )}
-      {canBuy && item.price > 0 && (
+      {canBuy && (
         <Link href="/treasury#alat" className="inline-flex items-center gap-2 text-sm text-accent underline-offset-2 hover:underline">
           <Wallet className="size-4" /> Beli dengan kas (stok bertambah otomatis)
         </Link>
@@ -115,6 +115,7 @@ export default function InventoryPage() {
         description="Stok perlengkapan heist milik tim (bukan milik pribadi). Stok bertambah lewat pembelian Bendahara dan berkurang hanya setelah permintaan disetujui."
         actions={
           <>
+            <span className="mr-1 hidden items-center gap-1 sm:flex" aria-hidden="true">{["pistol", "keycard", "heist-bag"].map((n) => (/* eslint-disable-next-line @next/next/no-img-element */ <img key={n} src={`/images/art/${n}.svg`} alt="" width={40} height={40} loading="lazy" className="size-10 opacity-80" />))}</span>
             <Badge>{total} pcs total</Badge>
             {canRequest && <Link href="/permintaan" className="btn btn-ghost"><Inbox className="size-4" /> Permintaan saya</Link>}
             {canManage && <Link href="/inventory/riwayat" className="btn btn-ghost"><History className="size-4" /> Riwayat</Link>}

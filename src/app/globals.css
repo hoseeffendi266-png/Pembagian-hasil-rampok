@@ -1,29 +1,36 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #090d0b;
-  --color-panel: #101612;
-  --color-panel2: #161e19;
-  --color-line: #232e27;
-  --color-fg: #e8efe9;
-  --color-muted: #8b998f;
-  --color-accent: #3ddc84;
-  --color-accent-strong: #22b866;
-  --color-danger: #ff6b5e;
-  --color-warn: #f2b84b;
-  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #0b0b0d;
+  --color-panel: #141417;
+  --color-panel2: #1c1c20;
+  --color-line: #2a2a2f;
+  --color-fg: #ece8df;
+  --color-muted: #8e8b85;
+  --color-accent: #d6b56d; /* champagne gold */
+  --color-accent-strong: #bd9b52;
+  --color-emerald: #3aa981;
+  --color-danger: #d0685d;
+  --color-warn: #d99a3d;
+  --font-display: "Playfair Display Variable", ui-serif, Georgia, serif;
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
   color-scheme: dark;
+  background: var(--color-canvas);
 }
 body {
-  background: var(--color-canvas);
+  background: radial-gradient(900px 420px at 80% -8%, rgba(214, 181, 109, 0.07), transparent 70%) no-repeat, var(--color-canvas);
   color: var(--color-fg);
   font-family: var(--font-sans);
   font-feature-settings: "tnum" 1, "cv11" 1;
   -webkit-font-smoothing: antialiased;
+}
+.font-display {
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
+  letter-spacing: -0.005em;
 }
 ::selection {
   background: color-mix(in srgb, var(--color-accent) 35%, transparent);
@@ -36,24 +43,35 @@ body {
 @layer components {
   .card {
     @apply rounded-2xl border border-line bg-panel;
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.022), transparent 45%);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 16px 32px -20px rgba(0, 0, 0, 0.8);
   }
   .field {
     @apply w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-fg placeholder:text-muted/70 transition-colors;
   }
   .field:hover {
-    border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-line));
+    border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-line));
   }
   .field:focus {
     @apply border-accent outline-none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
   }
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-[background-color,border-color,filter,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
   }
   .btn-primary {
-    @apply bg-accent text-canvas hover:bg-accent-strong;
+    color: #19140a;
+    background-image: linear-gradient(180deg, #e4cb8a, #c9a75c);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 8px 18px -10px rgba(214, 181, 109, 0.55);
+  }
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.07);
   }
   .btn-ghost {
-    @apply border border-line bg-panel2 text-fg hover:border-muted/60;
+    @apply border border-line bg-panel2 text-fg hover:border-accent/40;
   }
   .btn-danger {
     @apply bg-danger text-canvas hover:brightness-110;
@@ -66,6 +84,18 @@ body {
   }
   .num {
     font-variant-numeric: tabular-nums;
+  }
+  /* garis emas tipis di atas judul bagian */
+  .gold-rule {
+    height: 1px;
+    background: linear-gradient(90deg, rgba(214, 181, 109, 0.55), rgba(214, 181, 109, 0) 70%);
+  }
+  .glass {
+    background: rgba(16, 16, 19, 0.72);
+    border: 1px solid rgba(214, 181, 109, 0.2);
+    box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
 }
 
@@ -82,25 +112,64 @@ body {
 .pop {
   animation: pop 0.18s ease-out;
 }
-@keyframes bump {
+
+/* ---- Animasi uang jatuh: dekoratif, ringan, hanya di area hero/login ---- */
+.rain {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 78%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 78%, transparent);
+}
+.bill {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: var(--w);
+  aspect-ratio: 2.2 / 1;
+  opacity: calc(var(--o) * 1.8);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 50'%3E%3Crect x='1' y='1' width='108' height='48' rx='6' fill='%2317231d' stroke='%23d6b56d' stroke-width='1.6'/%3E%3Crect x='6' y='6' width='98' height='38' rx='3' fill='none' stroke='%233aa981' stroke-opacity='.55'/%3E%3Ccircle cx='55' cy='25' r='12' fill='none' stroke='%23d6b56d' stroke-width='1.6'/%3E%3Ctext x='55' y='31' font-size='16' text-anchor='middle' fill='%23d6b56d' font-family='serif'%3E%24%3C/text%3E%3C/svg%3E") center / contain no-repeat;
+  transform: translate3d(0, -25cqh, 0) rotate(var(--r));
+  animation: bill-fall var(--d) linear var(--delay) infinite;
+  will-change: transform;
+}
+@keyframes bill-fall {
   0% {
-    transform: translateY(0);
+    transform: translate3d(0, -25cqh, 0) rotate(var(--r));
   }
-  40% {
-    transform: translateY(-2px);
+  50% {
+    transform: translate3d(var(--sway), 55cqh, 0) rotate(calc(var(--r) + 26deg));
   }
   100% {
-    transform: translateY(0);
+    transform: translate3d(calc(var(--sway) * -0.4), 125cqh, 0) rotate(calc(var(--r) + 52deg));
   }
 }
 
+/* ---- Reduce Motion: pengaturan OS atau tombol di aplikasi ---- */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+  .rain {
+    display: none;
+  }
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+html[data-motion="reduce"] .rain {
+  display: none;
 }
 
 .scroll-x {

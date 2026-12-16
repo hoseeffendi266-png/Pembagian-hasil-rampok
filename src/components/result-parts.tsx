@@ -15,8 +15,8 @@ import { Badge } from "./ui";
 export function FlowBar({ calc }: { calc: Calculation }) {
   const total = calc.gross;
   const parts = [
-    { key: "alat", label: "Penggantian alat", value: calc.totalReimbursement, color: "#1c8f55" },
-    { key: "bagi", label: "Dibagi ke peserta", value: Math.max(0, calc.distributable), color: "#3ddc84" },
+    { key: "alat", label: "Penggantian alat", value: calc.totalReimbursement, color: "#8a7340" },
+    { key: "bagi", label: "Dibagi ke peserta", value: Math.max(0, calc.distributable), color: "#d6b56d" },
   ];
   return (
     <div>
