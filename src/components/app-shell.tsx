@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, BarChart3, DatabaseZap, Clock3, Gem, HandCoins, History, Inbox, LayoutDashboard, ListChecks, Package, PiggyBank, PlusCircle, Settings, ShieldCheck, UserCog, UserRound, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, Banknote, BarChart3, CalendarCheck, Clock3, DatabaseZap, Gem, HandCoins, History, Inbox, LayoutDashboard, ListChecks, Package, PiggyBank, PlusCircle, Receipt, Settings, ShieldAlert, ShieldCheck, UserCog, UserRound, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -34,17 +34,26 @@ const OWNER_NAV: NavItem[] = [
   { href: "/alokasi", label: "Alokasi Saldo Pribadi", icon: HandCoins, needsDb: true },
   { href: "/riwayat", label: "Riwayat", icon: History },
   { href: "/treasury", label: "Treasury", short: "Kas", icon: Wallet, section: "Keuangan & Stok" },
+  { href: "/vault", label: "Heist Vault", short: "Vault", icon: Gem, needsDb: true },
+  { href: "/vault#riwayat", label: "Vault History", icon: History, needsDb: true },
   { href: "/inventory", label: "Inventory Management", short: "Inventory", icon: Package, needsDb: true },
+  { href: "/tasks", label: "Tasks", icon: ListChecks, needsDb: true },
   { href: "/permintaan", label: "Item Requests", short: "Request", icon: Inbox, needsDb: true },
   { href: "/saldo", label: "Personal Balances", icon: PiggyBank, needsDb: true },
+  { href: "/withdrawal", label: "Withdrawal Requests", short: "Withdraw", icon: ArrowDownToLine, needsDb: true },
+  { href: "/withdrawal#manual", label: "Manual Withdrawal", icon: HandCoins, needsDb: true },
+  { href: "/payout", label: "Weekly Payout", short: "Payout", icon: CalendarCheck, needsDb: true },
+  { href: "/transaksi", label: "Transaction History", short: "Transaksi", icon: Receipt, needsDb: true },
   { href: "/akun", label: "User Management", icon: UserCog, needsDb: true, section: "Admin" },
+  { href: "/sistem", label: "System Management", icon: ShieldAlert, needsDb: true },
   { href: "/laporan", label: "Reports", icon: BarChart3, needsDb: true },
   { href: "/sistem", label: "System Management", icon: DatabaseZap, needsDb: true },
   { href: "/pengaturan", label: "Settings (Harga Alat)", icon: Settings },
 ];
-const SECRETARY_NAV: NavItem[] = [
-  { href: "/", label: "Dashboard Heist", short: "Dashboard", icon: LayoutDashboard },
-  { href: "/baru", label: "Buat Heist", short: "Baru", icon: PlusCircle },
+// Admin = gabungan menu Secretary dan Treasurer lama: satu dashboard untuk seluruh operasional
+const ADMIN_NAV: NavItem[] = [
+  { href: "/", label: "Admin Dashboard", short: "Dashboard", icon: LayoutDashboard },
+  { href: "/baru", label: "Buat Heist", short: "Baru", icon: PlusCircle, section: "Heist Management" },
   { href: "/peserta", label: "Daftar Peserta", short: "Peserta", icon: Users },
   { href: "/alat", label: "Pembelian Alat", short: "Alat", icon: Wrench },
   { href: "/hasil", label: "Pembagian Uang", short: "Hasil", icon: Banknote },
@@ -52,23 +61,28 @@ const SECRETARY_NAV: NavItem[] = [
   { href: "/hasil#checklist", label: "Checklist Pembayaran", icon: ListChecks },
   { href: "/alokasi", label: "Personal Balance Allocation", icon: HandCoins },
   { href: "/riwayat", label: "Daftar & Riwayat Heist", short: "Riwayat", icon: History },
-];
-const TREASURER_NAV: NavItem[] = [
-  { href: "/", label: "Treasury Dashboard", short: "Dashboard", icon: LayoutDashboard },
-  { href: "/treasury?aksi=setoran", label: "Tambah Setoran", icon: PlusCircle },
-  { href: "/treasury#setoran", label: "Konfirmasi Pencucian", icon: Banknote },
-  { href: "/treasury", label: "Saldo Kas", short: "Kas", icon: Wallet },
-  { href: "/treasury#alat", label: "Pembelian Alat", icon: Wrench },
-  { href: "/inventory", label: "Inventory Stock", short: "Stok", icon: Package },
+  { href: "/saldo", label: "Personal Balances", short: "Saldo", icon: PiggyBank, section: "Saldo pribadi member" },
+  { href: "/withdrawal", label: "Withdrawal Requests", short: "Withdraw", icon: ArrowDownToLine },
+  { href: "/withdrawal#manual", label: "Manual Withdrawal", icon: HandCoins },
+  { href: "/payout", label: "Weekly Payout", short: "Payout", icon: CalendarCheck },
+  { href: "/transaksi", label: "Transaction History", short: "Transaksi", icon: Receipt },
+  { href: "/treasury", label: "Treasury", short: "Kas", icon: Wallet, section: "Treasury" },
+  { href: "/inventory", label: "Equipment Inventory", short: "Stok", icon: Package, section: "Perlengkapan" },
   { href: "/permintaan", label: "Item Requests", short: "Request", icon: Inbox },
   { href: "/inventory/riwayat", label: "Inventory History", icon: History },
-  { href: "/saldo", label: "Personal Balance Overview", short: "Saldo", icon: PiggyBank },
+  { href: "/tasks", label: "Task Management", short: "Task", icon: ListChecks, needsDb: true, section: "Task" },
+  { href: "/tasks#requests", label: "Task Requests", icon: Inbox, needsDb: true },
+  { href: "/vault", label: "Heist Vault", short: "Vault", icon: Gem, needsDb: true, section: "Vault" },
+  { href: "/vault#riwayat", label: "Vault History", icon: History, needsDb: true },
 ];
 const MEMBER_NAV: NavItem[] = [
   { href: "/", label: "My Dashboard", short: "Home", icon: LayoutDashboard },
   { href: "/saldo", label: "My Balance", short: "Saldo", icon: PiggyBank },
+  { href: "/saldo#riwayat", label: "My Financial History", icon: Receipt },
   { href: "/riwayat", label: "My Heist History", short: "Heist", icon: History },
+  { href: "/vault", label: "Heist Vault", short: "Vault", icon: Gem, needsDb: true },
   { href: "/inventory", label: "Inventory", icon: Package },
+  { href: "/tasks", label: "Tasks", icon: ListChecks, needsDb: true },
   { href: "/permintaan", label: "My Item Requests", short: "Request", icon: Inbox },
   { href: "/profil", label: "My Profile", short: "Profil", icon: UserRound },
 ];
@@ -76,14 +90,14 @@ const VIEWER_NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/riwayat", label: "Riwayat", icon: History },
   { href: "/treasury", label: "Kas Heist", short: "Kas", icon: Wallet },
+  { href: "/vault", label: "Heist Vault", short: "Vault", icon: Gem, needsDb: true },
   { href: "/inventory", label: "Inventory", icon: Package },
   { href: "/profil", label: "Profil", icon: UserRound },
 ];
-const NAV_BY_ROLE: Record<Role, NavItem[]> = { owner: OWNER_NAV, secretary: SECRETARY_NAV, treasurer: TREASURER_NAV, member: MEMBER_NAV, viewer: VIEWER_NAV };
+const NAV_BY_ROLE: Record<Role, NavItem[]> = { owner: OWNER_NAV, admin: ADMIN_NAV, member: MEMBER_NAV, viewer: VIEWER_NAV };
 const MOBILE_BY_ROLE: Record<Role | "local", string[]> = {
   owner: ["/", "/hasil", "/treasury", "/inventory", "/riwayat"],
-  secretary: ["/", "/baru", "/peserta", "/hasil", "/riwayat"],
-  treasurer: ["/", "/treasury", "/inventory", "/permintaan", "/saldo"],
+  admin: ["/", "/hasil", "/withdrawal", "/treasury", "/inventory"],
   member: ["/", "/saldo", "/riwayat", "/inventory", "/permintaan"],
   viewer: ["/", "/riwayat", "/treasury", "/inventory"],
   local: ["/", "/peserta", "/alat", "/hasil", "/treasury", "/riwayat"],

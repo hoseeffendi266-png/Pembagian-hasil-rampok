@@ -6,7 +6,9 @@ import { formatDateTime } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
 type Row = Record<string, any>;
-const ROLES = [["", "Belum ada role"], ["secretary", "Sekretaris"], ["treasurer", "Bendahara"], ["member", "Member"], ["viewer", "Viewer (baca saja)"]];
+// Tiga role utama. Viewer hanya akun baca-saja lama: ditampilkan bila akunnya memang viewer, tidak bisa diberikan lagi.
+const ROLES = [["", "Belum ada role"], ["admin", "Admin"], ["member", "Member"]];
+const VIEWER_LEGACY = ["viewer", "Viewer (akun lama, baca saja)"];
 const STATUS = [["pending", "Menunggu"], ["active", "Aktif"], ["rejected", "Ditolak"], ["disabled", "Nonaktif"]];
 
 export default function AccountsPage() {
@@ -44,7 +46,7 @@ export default function AccountsPage() {
             <input className="field" aria-label="Nama" disabled={p.role === "owner"} defaultValue={p.name} onBlur={(e) => e.target.value !== p.name && save(p, { name: e.target.value })} />
             {p.role === "owner" ? <span>Owner</span> : (
               <>
-                <select className="field" aria-label="Role" value={p.role ?? ""} onChange={(e) => save(p, { role: e.target.value })}>{ROLES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+                <select className="field" aria-label="Role" value={p.role ?? ""} onChange={(e) => save(p, { role: e.target.value })}>{(p.role === "viewer" ? [...ROLES, VIEWER_LEGACY] : ROLES).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
                 <select className="field" aria-label="Status" value={p.status} onChange={(e) => save(p, { status: e.target.value })}>{STATUS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
               </>
             )}

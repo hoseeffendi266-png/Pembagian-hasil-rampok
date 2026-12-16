@@ -19,7 +19,7 @@ export function TreasuryReminder({ heist }: { heist: Heist }) {
   if (!canDeposit)
     return (
       <div className="card mb-5 flex flex-wrap items-center gap-2 p-4">
-        <p className="text-sm">Belum ada setoran Treasury untuk heist ini. Beri tahu Bendahara agar mencatat setoran dirty money di Kas Heist.</p>
+        <p className="text-sm">Belum ada setoran Treasury untuk heist ini. Beri tahu Admin agar mencatat setoran dirty money di Kas Heist.</p>
         <button className="btn btn-ghost" onClick={() => { localStorage.setItem(key, "1"); setShow(false); }}>Mengerti</button>
       </div>
     );

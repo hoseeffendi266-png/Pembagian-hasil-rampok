@@ -47,7 +47,7 @@ export function validateWithdrawal(i: WithdrawalInput): string | null {
   return null;
 }
 
-/** Validasi Manual Withdrawal oleh Bendahara. */
+/** Validasi Manual Withdrawal oleh Admin. */
 export function validateManualWithdrawal(i: { userId: string; amount: number; available: number; reason: string; confirmed: boolean }): string | null {
   if (!i.userId) return "Pilih member";
   if (!Number.isFinite(i.amount) || i.amount <= 0) return "Nominal harus lebih besar dari nol";

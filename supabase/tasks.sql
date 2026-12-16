@@ -72,7 +72,7 @@ end $$;
 
 create or replace function task_save(p_task text, p_needs jsonb) returns void language plpgsql security definer set search_path=public as $$
 begin
-  if not has_perm('FULL_ACCESS') then raise exception 'Tidak berwenang'; end if;
+  if not has_perm('TASK_MANAGE') then raise exception 'Tidak berwenang'; end if;
   if p_needs='{}' or exists(select 1 from jsonb_each_text(p_needs) e where e.value !~ '^[1-9][0-9]{0,2}$' or not exists(select 1 from inventory_items where name=e.key))
     then raise exception 'Nama barang atau jumlah tidak valid'; end if;
   update heist_tasks set needs=p_needs where name=p_task;
@@ -80,7 +80,7 @@ begin
 end $$;
 create or replace function item_returnable(p_item text, p_on boolean) returns void language plpgsql security definer set search_path=public as $$
 begin
-  if not has_perm('FULL_ACCESS') then raise exception 'Tidak berwenang'; end if;
+  if not has_perm('TASK_MANAGE') then raise exception 'Tidak berwenang'; end if;
   update inventory_items set returnable=p_on where name=p_item;
   insert into audit_log(action,target,detail) values('stok tipe',p_item,jsonb_build_object('returnable',p_on));
 end $$;
@@ -94,5 +94,3 @@ create policy r on heist_tasks for select using(my_role() is not null);
 create policy r on task_requests for select using(user_id=auth.uid() or has_perm('INVENTORY_REQUEST_APPROVE'));
 revoke execute on function task_request(uuid,text,text), task_step(uuid,text,text), task_save(text,jsonb), item_returnable(text,boolean) from public, anon;
 grant execute on function task_request(uuid,text,text), task_step(uuid,text,text), task_save(text,jsonb), item_returnable(text,boolean) to authenticated;
-
-notify pgrst, 'reload schema';

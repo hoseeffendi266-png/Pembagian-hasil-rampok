@@ -112,3 +112,22 @@ src/components/*      komponen UI (heist-type.tsx: kartu jenis heist; payout-pan
 Semua pembacaan/penulisan data lewat interface `StorageAdapter` di `src/lib/storage.ts` (`load()` dan `save()`).
 Buat `SupabaseAdapter` (mis. satu tabel `app_data(user_id uuid primary key, data jsonb, updated_at timestamptz)`),
 lalu ganti ekspor `storage` di file itu. Halaman dan logika perhitungan tidak perlu diubah.
+
+## Personal Balance: withdrawal dan weekly payout (mode Supabase)
+
+Saldo pribadi member **terpisah total** dari Treasury (kas bersama). Saldo bertambah dari alokasi heist oleh Admin, dan berkurang hanya lewat transaksi: withdrawal, payout mingguan, atau koreksi Owner. Semua tercatat di `personal_balance_ledger` dan `personal_balance_audit_logs`. Jalankan `supabase/payout.sql` (lihat `supabase/SETUP.md`).
+
+Istilah: **saldo** = jumlah ledger, **dicadangkan** = withdrawal berstatus Approved yang belum dibayar, **tersedia** = saldo - dicadangkan.
+
+**Member** (menu *My Balance*): saldo tersedia, total diperoleh, total ditarik, total pembayaran mingguan, status request, dan riwayat keuangan (tanggal, jenis, heist, alasan, masuk, keluar, saldo setelah, status). Tombol *Request Withdrawal*: nominal > 0 dan <= saldo tersedia, kategori alasan wajib (kategori *lainnya* wajib menulis alasan sendiri). Status awal PENDING, saldo belum berkurang.
+
+**Admin** (menu *Withdrawal Requests*, *Manual Withdrawal*, *Weekly Payout*, *Personal Balances*, *Transaction History*):
+- APPROVE mencadangkan nominal (member tidak bisa memakai uang yang sama untuk request lain). REJECT wajib beralasan, tidak mengurangi saldo (persetujuan yang belum dibayar juga bisa dibatalkan dengan REJECT; cadangan dilepas).
+- MARK AS PAID hanya untuk request yang sudah Approved dan hanya setelah mencentang bahwa uang sudah diserahkan. Saldo berkurang **satu kali**; waktu dan nama Admin dicatat.
+- Manual Withdrawal: member, nominal, alasan wajib, catatan, konfirmasi penyerahan. Saldo langsung berkurang lewat ledger dan masuk audit log.
+- Weekly Payout: periode Senin-Minggu (WIB), pilih minggu, ringkasan, tabel Total Saldo / Sudah Ditarik / Saldo Siap Dibayar / Status (Pending, Partially Paid, Paid). Bayar satu member (penuh atau sebagian), atau semua yang memenuhi syarat; selalu dengan konfirmasi uang sudah diserahkan. Pembayaran hanya untuk minggu berjalan; minggu lalu hanya dilihat.
+- Tidak ada pembayaran ganda: tiap transaksi punya ID unik dari klien, kunci database per member, dan baris ledger unik per transaksi. Menekan ulang atau me-refresh tidak membayar dua kali.
+
+**Role**: hanya tiga role utama. **Owner** akses penuh (akun, role, konfigurasi, koreksi/Adjustment dengan alasan + audit log, reset data). **Admin** mengelola seluruh operasional (heist, alokasi saldo, withdrawal dan payout, Treasury, inventory, task, Heist Vault) tetapi tidak mengelola akun/role dan tidak mengoreksi saldo. **Member** hanya melihat dan meminta dari saldo dan datanya sendiri. Hanya Owner yang dapat memberi atau mencabut role Admin.
+
+Uji: `npm run typecheck`, `npm test` (logika dan izin), `npm run test:db` (butuh PostgreSQL lokal; menguji SQL, role/RLS, saldo tidak minus, tanpa pembayaran ganda, riwayat tidak bisa dihapus, dan balapan antar sesi), `npm run build`.

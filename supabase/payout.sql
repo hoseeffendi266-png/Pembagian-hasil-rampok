@@ -14,11 +14,11 @@
 
 -- 1. Permission baru (harus sama dengan src/lib/permissions.ts; dicek oleh `npm test`) ----------------
 -- PERMISSIONS-BEGIN
-delete from public.role_permissions where role='treasurer' and permission='PERSONAL_BALANCE_CORRECT';
+delete from public.role_permissions where role='admin' and permission='PERSONAL_BALANCE_CORRECT';
 insert into public.role_permissions(role,permission) values
- ('treasurer','WITHDRAWAL_REVIEW'),('treasurer','WITHDRAWAL_APPROVE'),('treasurer','WITHDRAWAL_REJECT'),
- ('treasurer','WITHDRAWAL_PAY'),('treasurer','WITHDRAWAL_MANUAL'),
- ('treasurer','WEEKLY_PAYOUT_READ'),('treasurer','WEEKLY_PAYOUT_PAY'),
+ ('admin','WITHDRAWAL_REVIEW'),('admin','WITHDRAWAL_APPROVE'),('admin','WITHDRAWAL_REJECT'),
+ ('admin','WITHDRAWAL_PAY'),('admin','WITHDRAWAL_MANUAL'),
+ ('admin','WEEKLY_PAYOUT_READ'),('admin','WEEKLY_PAYOUT_PAY'),
  ('member','WITHDRAWAL_REQUEST_CREATE')
 on conflict do nothing;
 -- PERMISSIONS-END
@@ -178,7 +178,7 @@ begin
   perform pb_audit('withdrawal diminta',me,p_id,p_amount,rsn,jsonb_build_object('kategori',p_category));
 end $$;
 
--- Bendahara: APPROVE = mencadangkan nominal dari saldo tersedia (saldo belum berkurang)
+-- Admin: APPROVE = mencadangkan nominal dari saldo tersedia (saldo belum berkurang)
 create or replace function public.wd_approve(p_id uuid) returns void language plpgsql security definer set search_path=public as $$
 declare r withdrawal_requests; bal bigint; res bigint;
 begin
@@ -192,11 +192,11 @@ begin
   if r.amount>bal-res then raise exception 'Saldo tersedia member tidak cukup (tersedia %)', bal-res; end if;
   update personal_balance_accounts set reserved=reserved+r.amount, updated_at=now() where user_id=r.user_id;
   update withdrawal_requests set status='approved', decided_by=auth.uid(), decided_by_name=my_name(), decided_at=now() where id=p_id;
-  perform pb_notify(r.user_id,'Permintaan penarikan Rp'||r.amount||' disetujui. Ambil uangnya dari Bendahara.');
+  perform pb_notify(r.user_id,'Permintaan penarikan Rp'||r.amount||' disetujui. Ambil uangnya dari Admin.');
   perform pb_audit('withdrawal disetujui',r.user_id,p_id,r.amount,r.reason,jsonb_build_object('saldo',bal,'cadangan_sebelum',res));
 end $$;
 
--- Bendahara: REJECT (alasan wajib). Permintaan yang sudah disetujui tetapi belum dibayar juga bisa dibatalkan: cadangan dilepas.
+-- Admin: REJECT (alasan wajib). Permintaan yang sudah disetujui tetapi belum dibayar juga bisa dibatalkan: cadangan dilepas.
 create or replace function public.wd_reject(p_id uuid, p_reason text) returns void language plpgsql security definer set search_path=public as $$
 declare r withdrawal_requests;
 begin
@@ -215,7 +215,7 @@ begin
   perform pb_audit('withdrawal ditolak',r.user_id,p_id,r.amount,trim(p_reason),jsonb_build_object('status_sebelum',r.status));
 end $$;
 
--- Bendahara: MARK AS PAID. Satu-satunya titik di mana saldo berkurang untuk withdrawal permintaan.
+-- Admin: MARK AS PAID. Satu-satunya titik di mana saldo berkurang untuk withdrawal permintaan.
 create or replace function public.wd_pay(p_id uuid, p_confirmed boolean) returns void language plpgsql security definer set search_path=public as $$
 declare r withdrawal_requests; bal bigint; res bigint; aft bigint; lid bigint;
 begin
@@ -236,11 +236,11 @@ begin
   insert into withdrawal_payments(request_id,user_id,amount,balance_before,balance_after,paid_by_name,ledger_id)
     values(r.id,r.user_id,r.amount,bal,aft,my_name(),lid);
   update withdrawal_requests set status='paid', paid_by=auth.uid(), paid_by_name=my_name(), paid_at=now() where id=p_id;
-  perform pb_notify(r.user_id,'Penarikan Rp'||r.amount||' sudah dibayarkan oleh Bendahara.');
+  perform pb_notify(r.user_id,'Penarikan Rp'||r.amount||' sudah dibayarkan oleh Admin.');
   perform pb_audit('withdrawal dibayar',r.user_id,p_id,r.amount,r.reason,jsonb_build_object('saldo_sebelum',bal,'saldo_sesudah',aft));
 end $$;
 
--- Bendahara: Manual Withdrawal (uang sudah diserahkan langsung). Saldo langsung berkurang lewat ledger.
+-- Admin: Manual Withdrawal (uang sudah diserahkan langsung). Saldo langsung berkurang lewat ledger.
 create or replace function public.wd_manual(p_id uuid, p_user uuid, p_amount bigint, p_reason text, p_note text, p_confirmed boolean) returns void
 language plpgsql security definer set search_path=public as $$
 declare bal bigint; res bigint; aft bigint; lid bigint; nm text; rsn text := trim(coalesce(p_reason,''));
@@ -264,7 +264,7 @@ begin
   select balance into aft from personal_balance_accounts where user_id=p_user;
   insert into withdrawal_payments(request_id,user_id,amount,balance_before,balance_after,paid_by_name,ledger_id)
     values(p_id,p_user,p_amount,bal,aft,my_name(),lid);
-  perform pb_notify(p_user,'Bendahara mencatat penarikan manual Rp'||p_amount||': '||left(rsn,100));
+  perform pb_notify(p_user,'Admin mencatat penarikan manual Rp'||p_amount||': '||left(rsn,100));
   perform pb_audit('withdrawal manual',p_user,p_id,p_amount,rsn,jsonb_build_object('saldo_sebelum',bal,'saldo_sesudah',aft));
 end $$;
 
@@ -331,7 +331,7 @@ begin
   select balance into aft from personal_balance_accounts where user_id=p_user;
   insert into weekly_payout_details(id,week_start,user_id,user_name,amount,balance_before,balance_after,paid_by_name,ledger_id)
     values(p_id,p_week,p_user,nm,amt,bal,aft,my_name(),lid);
-  perform pb_notify(p_user,'Payout mingguan Rp'||amt||' sudah dibayarkan oleh Bendahara.');
+  perform pb_notify(p_user,'Payout mingguan Rp'||amt||' sudah dibayarkan oleh Admin.');
   perform pb_audit('payout mingguan',p_user,p_id,amt,'Payout mingguan '||p_week,jsonb_build_object('minggu',p_week,'saldo_sebelum',bal,'saldo_sesudah',aft,'sebagian',aft>res));
   return amt;
 end $$;
@@ -410,7 +410,7 @@ begin
   ) h order by h.at desc, h.row_key desc limit least(greatest(coalesce(p_limit,300),1),1000);
 end $$;
 
--- Ringkasan dashboard Bendahara
+-- Ringkasan dashboard Admin
 create or replace function public.pb_dashboard()
 returns table(total_balance bigint, total_reserved bigint, pending_count int, pending_amount bigint, weekly_paid bigint, unsettled int)
 language plpgsql stable security definer set search_path=public as $$
@@ -439,7 +439,7 @@ begin
     where p.status='active' and p.role is not null order by p.name;
 end $$;
 
--- 9. Koreksi (Owner) dan alokasi (Sekretaris) kini menghormati saldo yang dicadangkan --------------------------
+-- 9. Koreksi (Owner) dan alokasi (Admin) kini menghormati saldo yang dicadangkan --------------------------
 create or replace function public.pb_correct(p_user uuid, p_amount bigint, p_reason text) returns void language plpgsql security definer set search_path=public as $$
 declare bal bigint; res bigint;
 begin

@@ -69,7 +69,7 @@ function DetailDialog({ r, mode: initial, onClose, onDone }: { r: Row; mode: Mod
 
   return (
     <Modal title={`Withdrawal ${r.user_name}`} onClose={() => !busy && onClose()} wide>
-      <div className="flex items-center gap-2"><WithdrawalBadge status={r.status} />{r.source === "manual" && <span className="text-xs text-muted">dicatat manual oleh Bendahara</span>}</div>
+      <div className="flex items-center gap-2"><WithdrawalBadge status={r.status} />{r.source === "manual" && <span className="text-xs text-muted">dicatat manual oleh Admin</span>}</div>
       <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
         <div><dt className="text-xs text-muted">Nama member</dt><dd className="font-medium">{r.user_name}</dd></div>
         <div><dt className="text-xs text-muted">Saldo sebelum penarikan</dt><dd className="num font-medium">{loading ? "…" : rupiah(before)}</dd></div>
@@ -120,7 +120,7 @@ function DetailDialog({ r, mode: initial, onClose, onDone }: { r: Row; mode: Mod
   );
 }
 
-/** Manual Withdrawal: uang sudah diserahkan langsung, Bendahara mencatat. Saldo langsung berkurang lewat ledger. */
+/** Manual Withdrawal: uang sudah diserahkan langsung, Admin mencatat. Saldo langsung berkurang lewat ledger. */
 function ManualDialog({ members, onClose, onDone }: { members: Row[]; onClose: () => void; onDone: () => Promise<void> }) {
   const { toast } = useFeedback();
   const [id] = useState(newId);

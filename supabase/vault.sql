@@ -65,5 +65,3 @@ end $$;
 revoke execute on function vault_post(uuid,text,bigint,text,uuid,uuid,text,text,text,text,text) from public, anon, authenticated;
 revoke execute on function vault_receive(uuid,text,jsonb,text), vault_out(uuid,text,bigint,text,text,text), vault_adjust(uuid,text,bigint,text), vault_stock() from public, anon;
 grant execute on function vault_receive(uuid,text,jsonb,text), vault_out(uuid,text,bigint,text,text,text), vault_adjust(uuid,text,bigint,text), vault_stock() to authenticated;
-
-notify pgrst, 'reload schema';

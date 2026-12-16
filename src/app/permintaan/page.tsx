@@ -121,7 +121,7 @@ function MyRequestsView() {
   const unread = data.notes.filter((n) => !n.read).length;
   return (
     <>
-      <PageHeader title="My Item Requests" description="Status permintaan barangmu. Stok tidak berkurang sebelum Bendahara menyetujui." />
+      <PageHeader title="My Item Requests" description="Status permintaan barangmu. Stok tidak berkurang sebelum Admin menyetujui." />
       {error && <p className="mb-4 text-sm text-danger">{error}</p>}
       {data.notes.length > 0 && (
         <section className="card mb-6 p-5">

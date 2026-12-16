@@ -199,7 +199,7 @@ function MemberHistory() {
       <PageHeader title="My Heist History" description="Heist yang pernah kamu ikuti: bagian uangmu, status pembagian, dan saldo pribadi yang kamu peroleh." />
       {error && <p className="mb-4 text-sm text-danger">{error}</p>}
       {loading ? <p className="text-sm text-muted">Memuat…</p> : data.length === 0 ? (
-        <EmptyState icon={History} title="Belum ada heist" text="Heist muncul di sini setelah Sekretaris menghubungkan namamu ke akunmu." />
+        <EmptyState icon={History} title="Belum ada heist" text="Heist muncul di sini setelah Admin menghubungkan namamu ke akunmu." />
       ) : (
         <ul className="grid gap-3">
           {data.map((h) => (

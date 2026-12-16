@@ -53,7 +53,7 @@ export function HistoryTable({ rows, loading, emptyText }: { rows: Row[]; loadin
       {loading ? (
         <p className="text-sm text-muted">Memuat…</p>
       ) : list.length === 0 ? (
-        <EmptyState icon={PiggyBank} title="Belum ada transaksi" text={emptyText ?? "Saldo bertambah saat Sekretaris mengalokasikannya dari heist yang kamu ikuti."} />
+        <EmptyState icon={PiggyBank} title="Belum ada transaksi" text={emptyText ?? "Saldo bertambah saat Admin mengalokasikannya dari heist yang kamu ikuti."} />
       ) : (
         <div className="card scroll-x">
           <table className="w-full whitespace-nowrap text-sm">
@@ -85,7 +85,7 @@ export function HistoryTable({ rows, loading, emptyText }: { rows: Row[]; loadin
 }
 
 /**
- * Konfirmasi pembayaran uang: uang baru dianggap dibayar setelah Bendahara mencentang bahwa uang
+ * Konfirmasi pembayaran uang: uang baru dianggap dibayar setelah Admin mencentang bahwa uang
  * benar-benar sudah diserahkan. Mengembalikan error dari server lewat onConfirm.
  */
 export function PaymentConfirm({

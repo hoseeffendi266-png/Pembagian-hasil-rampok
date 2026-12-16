@@ -1,5 +1,5 @@
 create table public.profiles(id uuid primary key references auth.users on delete cascade, name text not null,
-  role text check(role in('owner','secretary','treasurer','viewer')),
+  role text check(role in('owner','admin','member','viewer')),
   status text not null default 'pending' check(status in('pending','active','rejected','disabled')),
   created_at timestamptz not null default now());
 create table public.invites(id uuid primary key default gen_random_uuid(), code_hash text unique not null, note text,
@@ -67,4 +67,4 @@ create policy p_read on public.profiles for select using(id=auth.uid() or my_rol
 create policy i_read on public.invites for select using(my_role()='owner');
 create policy a_read on public.audit_log for select using(my_role()='owner');
 create policy h_read on public.heists for select using(my_role() is not null);
-create policy h_write on public.heists for all using(my_role() in('owner','secretary')) with check(my_role() in('owner','secretary'));
+create policy h_write on public.heists for all using(my_role() in('owner','admin')) with check(my_role() in('owner','admin'));

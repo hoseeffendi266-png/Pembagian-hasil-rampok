@@ -1,7 +1,6 @@
--- Ganti ke ('owner','treasurer') bila kas harus dipegang Bendahara
+-- Kas dipegang Owner dan Admin (role Secretary/Treasurer sudah digabung menjadi Admin)
 create function public.can_treasury() returns boolean language sql stable security definer set search_path=public as
-$$ select coalesce(my_role() in ('owner','secretary'),false) $$;
-create unique index one_secretary on profiles(role) where role='secretary' and status='active';
+$$ select coalesce(my_role() in ('owner','admin'),false) $$;
 
 create table t_items(name text primary key, price bigint not null check(price>0));
 insert into t_items values('Thermit',7500),('Hack USB',7500),('Lockpick',3000),('Purple Key',100000),('Fleeca Key',75000);

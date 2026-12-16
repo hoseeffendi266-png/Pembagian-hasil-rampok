@@ -81,7 +81,7 @@ export default function VaultPage() {
             {ITEMS.map((i) => (
               <label key={i.id} className="grid grid-cols-[1fr_9rem] items-center gap-3 text-sm">
                 <span>{i.name}
-                  {f.heist && <span className="block text-xs text-muted">Sekretaris {fmt(i.id, ref[i.id] ?? 0)}, sudah masuk {fmt(i.id, received(i.id))}, selisih <b className={received(i.id) + Number(f["q" + i.id] || 0) === (ref[i.id] ?? 0) ? "" : "text-warn"}>{fmt(i.id, received(i.id) + Number(f["q" + i.id] || 0) - (ref[i.id] ?? 0))}</b></span>}
+                  {f.heist && <span className="block text-xs text-muted">Tercatat di heist {fmt(i.id, ref[i.id] ?? 0)}, sudah masuk {fmt(i.id, received(i.id))}, selisih <b className={received(i.id) + Number(f["q" + i.id] || 0) === (ref[i.id] ?? 0) ? "" : "text-warn"}>{fmt(i.id, received(i.id) + Number(f["q" + i.id] || 0) - (ref[i.id] ?? 0))}</b></span>}
                 </span>
                 <input className="field num" type="number" min={0} step={1} placeholder="Diterima" {...set("q" + i.id)} />
               </label>

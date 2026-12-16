@@ -1,11 +1,12 @@
 "use client";
 
-import { Activity, Banknote, Bell, Inbox, Package, PiggyBank, PlusCircle, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, ArrowDownToLine, Banknote, Bell, CalendarCheck, Inbox, Package, PiggyBank, PlusCircle, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useAuth, useCan } from "@/components/auth";
 import { AreaChart, Donut } from "@/components/charts";
 import { useFeedback } from "@/components/feedback";
+import { Stat } from "@/components/balance-parts";
 import { Hero } from "@/components/hero";
 import { AnimatedNumber, Badge, EmptyState, PageHeader } from "@/components/ui";
 import { NEEDS_DB, loadInventory, toolImage, useLoad, type InvItem, type Row } from "@/lib/db";
@@ -69,6 +70,38 @@ export function StockGrid({ items, href = "/inventory", cta }: { items: InvItem[
   );
 }
 
+/** Ringkasan Personal Balance untuk Admin/Owner. Angka dari database; terpisah dari saldo kas bersama. */
+export function BalanceSummary() {
+  const canSee = useCan("PERSONAL_BALANCE_READ");
+  const { data: d } = useLoad(
+    async () => {
+      const r = await supabase!.rpc("pb_dashboard");
+      if (r.error) throw new Error(r.error.message);
+      return ((r.data as Row[])[0] ?? {}) as Row;
+    },
+    {} as Row,
+  );
+  if (!supabase || !canSee) return null;
+  const n = (k: string) => Number(d[k] ?? 0);
+  return (
+    <section className="mt-8">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-xl font-semibold">Saldo pribadi member</h2>
+        <div className="flex gap-4 text-sm">
+          <Link href="/withdrawal" className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"><ArrowDownToLine className="size-4" /> Withdrawal Requests</Link>
+          <Link href="/payout" className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"><CalendarCheck className="size-4" /> Weekly Payout</Link>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Stat label="Total saldo seluruh member" value={rupiah(n("total_balance"))} />
+        <Stat label="Withdrawal menunggu persetujuan" value={n("pending_count")} tone={n("pending_count") ? "warn" : undefined} hint={rupiah(n("pending_amount"))} />
+        <Stat label="Saldo yang sudah dicadangkan" value={rupiah(n("total_reserved"))} />
+        <Stat label="Pembayaran mingguan (minggu ini)" value={rupiah(n("weekly_paid"))} tone="accent" />
+        <Stat label="Pembayaran belum diselesaikan" value={n("unsettled")} tone={n("unsettled") ? "warn" : undefined} hint="member masih punya sisa" />
+      </div>
+    </section>
+  );
+}
 const LEDGER_LABEL: Record<string, string> = { setor: "Setoran dicuci", beli: "Pembelian alat", "batal setoran": "Setoran dibatalkan", "batal beli": "Pembelian dibatalkan", koreksi: "Koreksi" };
 
 export function TreasuryDashboard({ readOnly }: { readOnly?: boolean }) {
@@ -117,8 +150,10 @@ export function TreasuryDashboard({ readOnly }: { readOnly?: boolean }) {
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <Kpi icon={Banknote} label="Setoran belum dicuci" value={rupiah(pendingGross)} hint={`${d.pending.length} transaksi menunggu konfirmasi`} href="/treasury#setoran" />
         <Kpi icon={Wrench} label="Total pengeluaran alat" value={<span className="text-danger">{rupiah(d.spent)}</span>} hint="Pembelian perlengkapan" />
-        <Kpi icon={Inbox} label="Permintaan barang menunggu" value={<span className={d.requests.length ? "text-accent" : ""}>{d.requests.length}</span>} hint={canDecide ? "Buka untuk menyetujui atau menolak" : "Menunggu Bendahara"} href="/permintaan" />
+        <Kpi icon={Inbox} label="Permintaan barang menunggu" value={<span className={d.requests.length ? "text-accent" : ""}>{d.requests.length}</span>} hint={canDecide ? "Buka untuk menyetujui atau menolak" : "Menunggu Admin"} href="/permintaan" />
       </div>
+
+      {!readOnly && <BalanceSummary />}
 
       <SectionTitle href="/treasury" link="Semua transaksi">Transaksi keuangan terbaru</SectionTitle>
       {d.recent.length === 0 ? (
@@ -136,6 +171,16 @@ export function TreasuryDashboard({ readOnly }: { readOnly?: boolean }) {
 
       <SectionTitle href="/inventory" link="Kelola stok">Stok perlengkapan <span className="num text-base font-normal text-muted">({stockTotal} pcs)</span></SectionTitle>
       <StockGrid items={d.items} />
+    </>
+  );
+}
+
+/** Ringkasan operasional untuk Owner dan Admin: dashboard Owner + Personal Balance. */
+export function OperationsStrip() {
+  return (
+    <>
+      <OwnerDashboard />
+      <div className="-mt-2 mb-6"><BalanceSummary /></div>
     </>
   );
 }
@@ -227,28 +272,6 @@ export function OwnerDashboard() {
   );
 }
 
-export function SecretaryQuickActions() {
-  const tiles: { href: string; label: string; hint: string; icon: LucideIcon }[] = [
-    { href: "/baru", label: "Buat heist", hint: "Judul dan total hasil", icon: PlusCircle },
-    { href: "/peserta", label: "Daftar peserta", hint: "Tambah dan hubungkan akun", icon: Users },
-    { href: "/hasil", label: "Pembagian uang", hint: "Hasil per orang", icon: Banknote },
-    { href: "/hasil#loot", label: "Pembagian loot", hint: "Gold bar, painting, dll", icon: Package },
-    { href: "/hasil#checklist", label: "Checklist pembayaran", hint: "Tandai yang sudah dibayar", icon: Activity },
-    { href: "/alokasi", label: "Alokasi saldo", hint: "Saldo pribadi peserta", icon: PiggyBank },
-  ];
-  return (
-    <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      {tiles.map(({ href, label, hint, icon: Icon }) => (
-        <Link key={href} href={href} className="card group flex flex-col gap-2 p-4 transition-colors hover:border-accent/50">
-          <Icon className="size-5 text-accent" />
-          <span className="text-sm font-medium">{label}</span>
-          <span className="text-xs text-muted">{hint}</span>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 export function MemberDashboard() {
   const { toast } = useFeedback();
   const auth = useAuth();
@@ -262,7 +285,7 @@ export function MemberDashboard() {
         supabase!.from("inventory_requests").select().eq("status", "pending"),
       ]);
       return {
-        balance: Number((acc.data as Row | null)?.balance ?? 0),
+        balance: Math.max(0, Number((acc.data as Row | null)?.balance ?? 0) - Number((acc.data as Row | null)?.reserved ?? 0)),
         history: ((hist.data ?? []) as Row[]).slice(0, 4),
         notes: (notes.data ?? []) as Row[],
         items: inv,
@@ -284,6 +307,7 @@ export function MemberDashboard() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/inventory" className="btn btn-primary"><Package className="size-4" /> Request barang</Link>
+          <Link href="/saldo#request" className="btn btn-ghost"><ArrowDownToLine className="size-4" /> Request Withdrawal</Link>
           <Link href="/saldo" className="btn btn-ghost">Riwayat saldo</Link>
           <Link href="/permintaan" className="btn btn-ghost"><Inbox className="size-4" /> {d.pending > 0 ? `${d.pending} permintaan menunggu` : "Permintaan saya"}</Link>
         </div>
@@ -311,7 +335,7 @@ export function MemberDashboard() {
 
       <SectionTitle href="/riwayat" link="Semua">Heist terakhir yang kamu ikuti</SectionTitle>
       {d.history.length === 0 ? (
-        <EmptyState icon={Banknote} title="Belum ada heist" text="Heist yang kamu ikuti dan sudah dihubungkan ke akunmu oleh Sekretaris akan muncul di sini." />
+        <EmptyState icon={Banknote} title="Belum ada heist" text="Heist yang kamu ikuti dan sudah dihubungkan ke akunmu oleh Admin akan muncul di sini." />
       ) : (
         <ul className="card divide-y divide-line">
           {d.history.map((h) => (

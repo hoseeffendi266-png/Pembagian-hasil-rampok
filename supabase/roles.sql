@@ -4,22 +4,26 @@
 -- Seluruh aturan ditegakkan di database (RLS + fungsi), bukan hanya di tampilan.
 -- ============================================================================
 
--- 1. Role: owner, secretary, treasurer, member (viewer = akun baca-saja lama) ------------------
+-- 1. Role: owner, admin, member (viewer = akun baca-saja lama) ----------------------------------
+-- Secretary dan Treasurer sudah digabung menjadi Admin. Akun lama dimigrasikan di sini (tidak ada akun/data yang dihapus).
 alter table public.profiles drop constraint if exists profiles_role_check;
+update public.profiles set role='admin' where role in('secretary','treasurer');
+drop index if exists public.one_secretary;
 alter table public.profiles add constraint profiles_role_check
-  check(role in('owner','secretary','treasurer','member','viewer'));
+  check(role in('owner','admin','member','viewer'));
 
 -- 2. Permission per role. Harus sama dengan src/lib/permissions.ts (dicek oleh tes) -------------
 create table if not exists public.role_permissions(role text not null, permission text not null, primary key(role,permission));
 delete from public.role_permissions;
 insert into public.role_permissions(role,permission) values
  ('owner','FULL_ACCESS'),
- ('secretary','HEIST_READ'),('secretary','HEIST_CREATE'),('secretary','HEIST_UPDATE'),('secretary','HEIST_DELETE'),
- ('secretary','HEIST_DISTRIBUTION_UPDATE'),('secretary','PERSONAL_BALANCE_ALLOCATION'),('secretary','OWN_PROFILE_READ'),
- ('treasurer','TREASURY_READ'),('treasurer','TREASURY_DEPOSIT_CREATE'),('treasurer','TREASURY_LAUNDER_CONFIRM'),
- ('treasurer','TREASURY_PURCHASE'),('treasurer','TREASURY_CORRECT'),('treasurer','INVENTORY_READ'),('treasurer','INVENTORY_UPDATE'),
- ('treasurer','INVENTORY_REQUEST_APPROVE'),('treasurer','INVENTORY_REQUEST_REJECT'),('treasurer','PERSONAL_BALANCE_READ'),
- ('treasurer','PERSONAL_BALANCE_CORRECT'),('treasurer','HEIST_READ'),('treasurer','OWN_PROFILE_READ'),
+ -- admin = gabungan seluruh hak Secretary dan Treasurer lama, ditambah TASK_MANAGE (kelola daftar task)
+ ('admin','HEIST_READ'),('admin','HEIST_CREATE'),('admin','HEIST_UPDATE'),('admin','HEIST_DELETE'),
+ ('admin','HEIST_DISTRIBUTION_UPDATE'),('admin','PERSONAL_BALANCE_ALLOCATION'),('admin','OWN_PROFILE_READ'),
+ ('admin','TREASURY_READ'),('admin','TREASURY_DEPOSIT_CREATE'),('admin','TREASURY_LAUNDER_CONFIRM'),
+ ('admin','TREASURY_PURCHASE'),('admin','TREASURY_CORRECT'),('admin','INVENTORY_READ'),('admin','INVENTORY_UPDATE'),
+ ('admin','INVENTORY_REQUEST_APPROVE'),('admin','INVENTORY_REQUEST_REJECT'),('admin','PERSONAL_BALANCE_READ'),
+ ('admin','TASK_MANAGE'),
  ('member','OWN_PROFILE_READ'),('member','OWN_BALANCE_READ'),('member','OWN_HISTORY_READ'),('member','INVENTORY_READ'),
  ('member','ITEM_REQUEST_CREATE'),('member','OWN_REQUEST_READ'),
  ('viewer','OWN_PROFILE_READ'),('viewer','HEIST_READ'),('viewer','TREASURY_READ'),('viewer','INVENTORY_READ');
@@ -297,7 +301,7 @@ begin
     if q<1 or q>r.qty then raise exception 'Jumlah disetujui harus 1 sampai % (jumlah diminta)', r.qty; end if;
     perform inv_move(r.item,-q,'keluar',r.id,r.note,r.user_name);   -- gagal bila stok tidak cukup
     update inventory_requests set status='approved', approved_qty=q, decided_by=auth.uid(), decided_by_name=my_name(), decided_at=now() where id=p_id;
-    insert into notifications(user_id,text) values(r.user_id,'Permintaan '||r.qty||' '||r.item||' disetujui ('||q||' pcs). Ambil dari Bendahara.');
+    insert into notifications(user_id,text) values(r.user_id,'Permintaan '||r.qty||' '||r.item||' disetujui ('||q||' pcs). Ambil dari Admin.');
     insert into audit_log(action,target,detail) values('stok setuju',p_id::text,jsonb_build_object('barang',r.item,'diminta',r.qty,'disetujui',q));
   else
     if coalesce(trim(p_reason),'')='' then raise exception 'Alasan penolakan wajib diisi'; end if;

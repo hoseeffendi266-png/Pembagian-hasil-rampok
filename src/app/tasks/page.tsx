@@ -24,7 +24,7 @@ async function load() {
 export default function TasksPage() {
   const member = useCan("ITEM_REQUEST_CREATE");
   const boss = useCan("INVENTORY_REQUEST_APPROVE");
-  const owner = useCan("FULL_ACCESS");
+  const manage = useCan("TASK_MANAGE");
   const { toast } = useFeedback();
   const { data, error, reload } = useLoad(load, { tasks: [] as Row[], reqs: [] as Row[], items: [] as Row[] });
   const [open, setOpen] = useState("");
@@ -56,7 +56,7 @@ export default function TasksPage() {
 
   return (
     <>
-      <PageHeader title="Available Tasks" description="Pilih task, lalu ajukan perlengkapannya. Stok baru berkurang setelah Bendahara menyetujui." />
+      <PageHeader title={manage ? "Task Management" : "Available Tasks"} description={manage ? "Kelola daftar task dan perlengkapannya, periksa ketersediaan stok, lalu setujui atau tolak request." : "Pilih task, lalu ajukan perlengkapannya. Stok baru berkurang setelah Admin menyetujui."} />
       {error && <p className="mb-4 text-sm text-danger">{error}</p>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {data.tasks.map((t) => (
@@ -73,11 +73,11 @@ export default function TasksPage() {
               <div className="grid gap-2">
                 <p className="text-sm">Ajukan perlengkapan {t.name}?</p>
                 <input className="field" placeholder="Catatan (opsional)" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
-                <button className="btn btn-primary" disabled={busy} onClick={() => rpc("task_request", { p_id: crypto.randomUUID(), p_task: t.name, p_note: text }, "Request terkirim ke Bendahara.")}>Ajukan Request ke Bendahara</button>
+                <button className="btn btn-primary" disabled={busy} onClick={() => rpc("task_request", { p_id: crypto.randomUUID(), p_task: t.name, p_note: text }, "Request terkirim ke Admin.")}>Ajukan Request ke Admin</button>
                 <button className="btn btn-ghost" onClick={() => setOpen("")}>Batal</button>
               </div>
             ) : <button className="btn btn-primary mt-auto" onClick={() => { setOpen(t.name); setText(""); }}>Ambil Task</button>)}
-            {owner && (open === "edit:" + t.name ? (
+            {manage && (open === "edit:" + t.name ? (
               <div className="grid gap-2">
                 <textarea className="field" rows={5} aria-label="Satu barang per baris: jumlah nama" value={text} onChange={(e) => setText(e.target.value)} />
                 <button className="btn btn-ghost" disabled={busy} onClick={() => rpc("task_save", { p_task: t.name, p_needs: Object.fromEntries(text.trim().split("\n").map((l) => { const [q, ...n] = l.trim().split(" "); return [n.join(" "), Number(q)]; })) }, "Perlengkapan disimpan.")}>Simpan perlengkapan</button>
@@ -88,7 +88,7 @@ export default function TasksPage() {
       </div>
 
       {(member || boss) && (
-        <section className="mt-8 grid gap-3">
+        <section id="requests" className="mt-8 grid gap-3">
           <h2 className="font-display text-xl font-semibold">{boss ? "Task Requests" : "My Tasks"}</h2>
           {boss && <p className="text-sm text-muted">Total {data.reqs.length}, pending {count("pending")}, disetujui {issued.length}, ditolak {count("rejected")}, barang keluar {issued.reduce((s, r) => s + Object.values(r.needs as Record<string, number>).reduce((a, b) => a + b, 0), 0)} pcs</p>}
           <select className="field w-60" aria-label="Filter status" value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -120,7 +120,7 @@ export default function TasksPage() {
         </section>
       )}
 
-      {owner && (
+      {manage && (
         <section className="card mt-8 grid gap-2 p-5">
           <h2 className="font-display text-lg font-semibold">Barang yang harus dikembalikan</h2>
           {data.items.map((i) => (

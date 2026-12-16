@@ -1,185 +1,191 @@
 "use client";
 
-import { Download, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { CheckCircle2, Download, ShieldAlert, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/components/auth";
 import { useFeedback } from "@/components/feedback";
-import { Callout, PageHeader } from "@/components/ui";
-import { NEEDS_DB, useLoad, type Row } from "@/lib/db";
-import { download } from "@/lib/export";
-import { fileStamp } from "@/lib/format";
-import { ROLE_LABEL, type Role } from "@/lib/permissions";
+import { Badge, Callout, PageHeader } from "@/components/ui";
+import { NEEDS_DB, useLoad } from "@/lib/db";
+import { fileStamp, formatDateTime, rupiah } from "@/lib/format";
+import {
+  RESET_PHRASE,
+  backupFileName,
+  backupRowCount,
+  canReset,
+  groupByArea,
+  isBackupFresh,
+  isResetPhrase,
+  isValidBackup,
+  rowsToDelete,
+  toDelete,
+  toKeep,
+  type OpsPreview,
+  type OpsResetResult,
+} from "@/lib/ops-reset";
+import { wipeLocalOperational } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 
-const LABEL: Record<string, string> = {
-  heists: "Riwayat heist, hasil, pembagian uang & item, checklist pembayaran & penyerahan",
-  heist_participants: "Peserta heist yang terhubung ke akun",
-  personal_balance_accounts: "Saldo pribadi seluruh member (kembali Rp0)",
-  personal_balance_ledger: "Alokasi saldo dan koreksi saldo lama",
-  t_ledger: "Buku kas Treasury (saldo kembali Rp0)",
-  t_deposits: "Setoran dirty money dan pencucian lama",
-  t_purchases: "Riwayat pembelian perlengkapan",
-  inventory_stock_ledger: "Riwayat barang masuk dan keluar",
-  inventory_requests: "Permintaan pengambilan barang dan riwayat approval",
-  notifications: "Notifikasi member",
-  inventory_items: "Stok perlengkapan (katalog tetap ada, stok dan total jadi 0)",
-  profiles: "Akun, nama, dan role pengguna",
-  invites: "Kode undangan",
-  role_permissions: "Pengaturan permission",
-  t_items: "Katalog perlengkapan dan harganya",
-  t_config: "Biaya pencucian uang",
-  app_state: "Penanda reset",
-  reset_registry: "Daftar tabel reset",
-  audit_log: "Jejak audit (dipertahankan, reset ini ikut dicatat)",
-};
+const VAULT_LABEL: Record<string, string> = { "gold-bar": "Gold Bar", painting: "Painting", "diamonds-box": "Diamonds Box", "dirty-money": "Dirty Money", "special-metal": "Special Metal" };
 
-interface Preview {
-  tables: { table: string; action: "delete" | "zero" | "keep"; note: string | null; exists: boolean; rows: number | null }[];
-  unclassified: string[];
-  accounts: { total: number; by_role: Record<string, number> };
-  epoch: number;
-}
-interface Report {
-  ok: boolean;
-  epoch: number;
-  accounts: number;
-  report: { table: string; sebelum?: number; sesudah?: number; status: string }[];
-}
-
-export default function SystemPage() {
+function SystemManagement() {
   const { confirm, toast } = useFeedback();
-  const { data: pv, loading, error, reload } = useLoad<Preview | null>(async () => {
-    const r = await supabase!.rpc("reset_preview");
+  const { data: pv, loading, error, reload } = useLoad<OpsPreview | null>(async () => {
+    const r = await supabase!.rpc("ops_preview");
     if (r.error) throw new Error(r.error.message);
-    return r.data as Preview;
+    return r.data as OpsPreview;
   }, null);
-  const [backedUp, setBackedUp] = useState(false);
-  const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [fail, setFail] = useState("");
-  const [done, setDone] = useState<{ result: Report; verified: boolean } | null>(null);
+  const [backup, setBackup] = useState<{ at: number; rows: number; file: string } | null>(null);
+  const [phrase, setPhrase] = useState("");
+  const [busy, setBusy] = useState<"backup" | "reset" | null>(null);
+  const [result, setResult] = useState<OpsResetResult | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, []);
 
-  if (!supabase) return <p>{NEEDS_DB}</p>;
-  const toReset = pv?.tables.filter((t) => t.action !== "keep") ?? [];
-  const keep = pv?.tables.filter((t) => t.action === "keep") ?? [];
-  const blocked = !!pv && pv.unclassified.length > 0;
-  const rowsTotal = toReset.reduce((s, t) => s + (t.rows ?? 0), 0);
-  const ready = backedUp && typed === "RESET DATA" && !blocked && !busy;
+  const tables = pv?.tables ?? [];
+  const unclassified = pv?.unclassified ?? [];
+  const fresh = isBackupFresh(backup?.at ?? null, now);
+  const ready = canReset({ backupAtMs: backup?.at ?? null, nowMs: now, phrase, busy: busy !== null, unclassified, loaded: !!pv });
 
-  const backup = async () => {
-    const { data, error: e } = await supabase!.rpc("reset_export");
+  const makeBackup = async () => {
+    setBusy("backup");
+    const { data, error: e } = await supabase!.rpc("ops_export");
+    setBusy(null);
     if (e) return toast(e.message, "error");
-    download(`backup-sebelum-reset-${fileStamp()}.json`, JSON.stringify(data, null, 2), "application/json");
-    setBackedUp(true);
-    toast("Backup diunduh. Simpan file ini di tempat aman.");
+    if (!isValidBackup(data)) return toast("Backup tidak valid, reset tidak diizinkan. Coba lagi.", "error");
+    const file = backupFileName(fileStamp());
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBackup({ at: Date.now(), rows: backupRowCount(data), file });
+    toast(`Backup diunduh: ${file}`);
   };
 
-  const run = async () => {
-    const yes = await confirm({
-      title: "Konfirmasi terakhir",
-      message: `${rowsTotal} baris/nilai data operasional akan dihapus permanen dan tidak bisa dikembalikan (kecuali dari file backup). Seluruh akun dan role tetap ada. Lanjutkan reset?`,
+  const doReset = async () => {
+    if (!ready) return;
+    const ok = await confirm({
+      title: "Reset SEMUA data operasional?",
+      message: `Ini menghapus ${rowsToDelete(tables)} baris data operasional (heist, saldo pribadi, kas, inventory, vault, task, notifikasi). Akun, role, katalog, dan harga tidak berubah. Salinan data disimpan otomatis di database, tetapi tindakan ini tidak punya tombol batal di aplikasi.`,
       confirmLabel: "Ya, reset sekarang",
       danger: true,
     });
-    if (!yes) return;
-    setBusy(true);
-    setFail("");
-    const { data, error: e } = await supabase!.rpc("reset_operational_data", { p_confirm: typed });
+    if (!ok) return;
+    setBusy("reset");
+    const { data, error: e } = await supabase!.rpc("ops_reset", { p_confirm: phrase.trim() });
     if (e) {
-      // transaksi dibatalkan database: tidak ada data yang berubah. Catat kegagalannya.
-      setFail(e.message);
-      await supabase!.rpc("reset_log_failure", { p_error: e.message });
-      setBusy(false);
-      return toast("Reset dibatalkan. Tidak ada data yang berubah.", "error");
+      setBusy(null);
+      return toast(`Reset GAGAL dan dibatalkan (tidak ada data yang berubah): ${e.message}`, "error");
     }
-    // verifikasi ulang langsung dari database, bukan hanya dari jawaban fungsi
-    const after = await supabase!.rpc("reset_preview");
-    const p2 = after.data as Preview | null;
-    const verified = !!p2 && !after.error && p2.tables.filter((t) => t.action !== "keep" && t.exists).every((t) => (t.rows ?? 0) === 0);
-    setDone({ result: data as Report, verified });
-    setBusy(false);
-    setTyped("");
+    const res = data as OpsResetResult;
+    await wipeLocalOperational(res.epoch); // salinan lokal di perangkat ini juga dibuang
+    setResult(res);
+    setPhrase("");
+    setBackup(null);
+    setBusy(null);
+    toast("Reset selesai. Seluruh data operasional kosong.");
     await reload();
   };
 
+  const missing = [!pv ? "data belum dimuat" : "", unclassified.length ? "ada tabel yang belum diklasifikasikan" : "", !fresh ? (backup ? "backup sudah lebih dari 30 menit, buat ulang" : "buat backup dulu") : "", !isResetPhrase(phrase) ? `ketik ${RESET_PHRASE}` : ""].filter(Boolean);
+  const s = pv?.summary;
+
   return (
     <>
-      <PageHeader title="System Management" description="Khusus Owner. Mengosongkan seluruh data operasional untuk mulai dari awal. Akun, role, katalog, dan pengaturan tidak disentuh." />
-
-      {error && <div className="mb-4"><Callout tone="error">{error}. Pastikan supabase/reset.sql sudah dijalankan.</Callout></div>}
-      {blocked && (
-        <div className="mb-4">
-          <Callout tone="error">Reset dikunci: tabel <b>{pv!.unclassified.join(", ")}</b> belum diklasifikasikan di <code>reset_registry</code>. Daftarkan sebagai delete, zero, atau keep (lihat supabase/SETUP.md), lalu muat ulang halaman ini.</Callout>
+      <PageHeader title="System Management" description="Khusus Owner. Reset data operasional tanpa menghapus akun, role, katalog, task, harga, dan gambar." />
+      {error && <p className="mb-4 text-sm text-danger">{error}</p>}
+      {unclassified.length > 0 && (
+        <div className="mb-5">
+          <Callout tone="error">Reset diblokir: tabel database berikut belum diklasifikasikan di <code>ops_registry()</code> (supabase/reset.sql): <b>{unclassified.join(", ")}</b>. Ini mencegah data tertinggal diam-diam.</Callout>
         </div>
       )}
 
-      {done && (
-        <section className="card mb-6 border-emerald/40 p-6" role="status">
-          {done.verified ? (
-            <>
-              <p className="flex items-center gap-2 font-display text-xl font-semibold text-emerald"><ShieldCheck className="size-5" /> Data operasional berhasil direset. Seluruh akun dan role pengguna tetap aman.</p>
-              <p className="mt-1 text-sm text-muted">Sudah diverifikasi ulang dari database: semua tabel operasional kosong, {done.result.accounts} akun dipertahankan.</p>
-            </>
-          ) : (
-            <Callout tone="error">Reset selesai, tetapi verifikasi ulang menemukan data yang masih tersisa. Periksa daftar di bawah dan jalankan lagi bila perlu.</Callout>
-          )}
-          <div className="scroll-x mt-4">
-            <table className="w-full whitespace-nowrap text-sm">
-              <thead className="text-left text-muted"><tr>{["Tabel", "Sebelum", "Sesudah", "Status"].map((h) => <th key={h} className="p-2 font-medium">{h}</th>)}</tr></thead>
-              <tbody>{done.result.report.map((r) => (
-                <tr key={r.table} className="border-t border-line"><td className="p-2">{r.table}</td><td className="num p-2">{r.sebelum ?? "-"}</td><td className="num p-2">{r.sesudah ?? "-"}</td><td className="p-2 text-emerald">{r.status}</td></tr>
-              ))}</tbody>
-            </table>
+      {result && (
+        <section className="card mb-6 border-accent/40 p-5" aria-live="polite">
+          <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-accent"><CheckCircle2 className="size-5" /> Reset selesai</h2>
+          <p className="mt-1 text-sm text-muted">Backup otomatis di database: <code className="break-all">{result.backup_id}</code>. Akun Supabase Authentication: <b className="num text-fg">{result.auth_users}</b> (tidak berubah).</p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <div><p className="mb-1 text-xs font-medium text-muted">Baris dihapus</p><ul className="text-sm">{Object.entries(result.deleted).map(([t, n]) => <li key={t} className="flex justify-between gap-3"><span>{t}</span><span className="num">{n}</span></li>)}</ul></div>
+            <div><p className="mb-1 text-xs font-medium text-muted">Baris dipertahankan</p><ul className="text-sm">{Object.entries(result.preserved).map(([t, n]) => <li key={t} className="flex justify-between gap-3"><span>{t}</span><span className="num">{n}</span></li>)}</ul></div>
           </div>
-          <button className="btn btn-primary mt-4" onClick={() => window.location.reload()}><RefreshCw className="size-4" /> Muat ulang aplikasi</button>
+          <button className="btn btn-ghost mt-4" onClick={() => location.assign("/")}>Muat ulang aplikasi</button>
         </section>
       )}
-      {fail && <div className="mb-4"><Callout tone="error">Reset gagal dan dibatalkan sepenuhnya (tidak ada data yang berubah): {fail}</Callout></div>}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="card p-5">
-          <h2 className="font-display text-lg font-semibold text-danger">Akan direset</h2>
-          <ul className="mt-3 grid gap-2 text-sm">
-            {loading ? <li className="text-muted">Memuat…</li> : toReset.map((t) => (
-              <li key={t.table} className="flex items-start justify-between gap-3 border-b border-line/60 pb-2 last:border-0">
-                <span>{LABEL[t.table] ?? t.note ?? t.table}{!t.exists && <span className="ml-1 text-xs text-muted">(tabel belum ada)</span>}</span>
-                <span className="num shrink-0 font-medium">{t.rows ?? "-"}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="card p-5">
-          <h2 className="font-display text-lg font-semibold text-emerald">Dipertahankan</h2>
-          <p className="mt-2 rounded-xl bg-panel2 px-3 py-2 text-sm">
-            <b className="num">{pv?.accounts.total ?? "…"}</b> akun tetap bisa login dengan kode yang sama.{" "}
-            <span className="text-muted">{pv && Object.entries(pv.accounts.by_role).map(([r, n]) => `${ROLE_LABEL[r as Role] ?? r}: ${n}`).join(" · ")}</span>
-          </p>
-          <ul className="mt-3 grid gap-2 text-sm">
-            {keep.map((t) => <li key={t.table} className="flex justify-between gap-3 border-b border-line/60 pb-2 last:border-0"><span>{LABEL[t.table] ?? t.note ?? t.table}</span><span className="num text-muted">{t.rows ?? "-"}</span></li>)}
-          </ul>
-          <p className="mt-3 text-xs text-muted">Daftar item loot dan gambarnya, jenis heist, serta katalog task adalah bagian aplikasi/katalog dan tidak disentuh.</p>
-        </section>
-      </div>
+      {s && (
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="card p-4"><p className="text-xs text-muted">Saldo kas bersama</p><p className="num font-semibold">{rupiah(s.kas)}</p></div>
+          <div className="card p-4"><p className="text-xs text-muted">Total saldo pribadi member</p><p className="num font-semibold">{rupiah(s.saldo_member)}</p></div>
+          <div className="card p-4"><p className="text-xs text-muted">Total stok perlengkapan</p><p className="num font-semibold">{s.stok_inventory} pcs</p></div>
+          <div className="card p-4"><p className="text-xs text-muted">Heist Vault</p><p className="text-sm">{Object.entries(s.vault).map(([k, v]) => `${VAULT_LABEL[k] ?? k}: ${k === "dirty-money" ? rupiah(v) : v}`).join(" · ") || "-"}</p></div>
+        </div>
+      )}
 
-      <section className="card mt-4 p-5 sm:p-6">
-        <h2 className="flex items-center gap-2 font-display text-xl font-semibold"><TriangleAlert className="size-5 text-danger" /> Reset data operasional</h2>
-        <ol className="mt-4 grid gap-5">
+      <h2 className="mb-3 font-display text-xl font-semibold">Data yang akan dihapus {pv && <span className="num text-base font-normal text-muted">({rowsToDelete(tables)} baris)</span>}</h2>
+      {loading ? <p className="text-sm text-muted">Memuat…</p> : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {groupByArea(toDelete(tables)).map((g) => (
+            <section key={g.area} className="card p-4">
+              <h3 className="mb-2 font-medium">{g.area}</h3>
+              <ul className="grid gap-1.5 text-sm">
+                {g.tables.map((t) => (
+                  <li key={t.table} className="flex items-start justify-between gap-3">
+                    <span>{t.label} <span className="text-xs text-muted">({t.table})</span></span>
+                    <span className="num shrink-0 font-medium">{t.class === "zero" ? `${t.rows} item → stok 0` : t.rows}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <h2 className="mb-3 mt-8 font-display text-xl font-semibold">Data yang dipertahankan</h2>
+      <section className="card p-4">
+        <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
+          <li className="flex justify-between gap-3"><span>Akun Supabase Authentication</span><span className="num font-medium">{pv?.auth_users ?? "-"}</span></li>
+          {toKeep(tables).map((t) => <li key={t.table} className="flex justify-between gap-3"><span>{t.label} <span className="text-xs text-muted">({t.table})</span></span><span className="num font-medium">{t.rows}</span></li>)}
+        </ul>
+        <p className="mt-3 text-xs text-muted">Batas peserta tiap heist, katalog loot, dan gambar item ada di kode aplikasi dan tidak disentuh. Harga alat lokal dan persentase cuci di perangkat juga dipertahankan.</p>
+      </section>
+
+      <section className="card mt-8 border-danger/40 p-5 sm:p-6">
+        <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-danger"><ShieldAlert className="size-5" /> RESET ALL OPERATIONAL DATA</h2>
+        <ol className="mt-4 grid gap-5 text-sm">
           <li>
-            <p className="font-medium">1. Unduh backup</p>
-            <p className="text-sm text-muted">Berisi seluruh data yang akan dihapus (JSON). Tombol reset terkunci sampai backup diunduh.</p>
-            <button className="btn btn-ghost mt-2" onClick={backup}><Download className="size-4" /> {backedUp ? "Unduh ulang backup" : "Unduh backup JSON"}</button>
-            {backedUp && <span className="ml-3 text-sm text-emerald">Backup sudah diunduh</span>}
+            <p className="font-medium">1. Buat backup</p>
+            <p className="mt-1 text-muted">Mengunduh seluruh data yang akan dihapus ke file JSON. Berlaku 30 menit.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <button className="btn btn-ghost" disabled={busy !== null || !pv} onClick={makeBackup}><Download className="size-4" /> {busy === "backup" ? "Membuat backup…" : "Buat & unduh backup"}</button>
+              {backup && <Badge tone={fresh ? "accent" : "warn"}>{fresh ? "Backup siap" : "Backup kedaluwarsa"} · {backup.rows} baris · {formatDateTime(new Date(backup.at).toISOString())}</Badge>}
+            </div>
           </li>
           <li>
-            <label htmlFor="cf" className="font-medium">2. Ketik <code className="rounded bg-panel2 px-1.5 py-0.5">RESET DATA</code> untuk melanjutkan</label>
-            <input id="cf" className="field mt-2 max-w-xs" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="RESET DATA" />
+            <label htmlFor="reset-phrase" className="font-medium">2. Ketik <code className="rounded bg-panel2 px-1.5 py-0.5">{RESET_PHRASE}</code></label>
+            <input id="reset-phrase" className="field mt-2 max-w-xs" autoComplete="off" spellCheck={false} placeholder={RESET_PHRASE} value={phrase} onChange={(e) => setPhrase(e.target.value)} />
           </li>
           <li>
-            <p className="mb-2 font-medium">3. Jalankan</p>
-            <button className="btn btn-danger" disabled={!ready} onClick={run}>{busy ? "Mereset…" : "RESET ALL OPERATIONAL DATA"}</button>
-            <p className="mt-2 text-xs text-muted">Reset berjalan dalam satu transaksi database. Bila ada kegagalan, semuanya dibatalkan. Tidak pernah berjalan otomatis saat deploy atau saat aplikasi dibuka.</p>
+            <p className="font-medium">3. Reset</p>
+            <p className="mt-1 text-muted">Satu transaksi database: backup otomatis, hapus, verifikasi, audit log. Bila ada langkah yang gagal, semuanya dibatalkan.</p>
+            <button className="btn btn-danger mt-2" disabled={!ready} onClick={doReset}><Trash2 className="size-4" /> {busy === "reset" ? "Mereset…" : "RESET ALL OPERATIONAL DATA"}</button>
+            {!ready && missing.length > 0 && <p className="mt-2 text-xs text-muted">Belum bisa: {missing.join("; ")}.</p>}
           </li>
         </ol>
+        {pv?.last_reset?.last_reset_at && <p className="mt-5 text-xs text-muted">Reset terakhir: {formatDateTime(pv.last_reset.last_reset_at)} oleh {pv.last_reset.last_reset_by ?? "-"}.</p>}
       </section>
     </>
   );
+}
+
+export default function SystemPage() {
+  const auth = useAuth();
+  if (!supabase) return <p>{NEEDS_DB}</p>;
+  if (auth?.role !== "owner") return <p>Khusus Owner.</p>;
+  return <SystemManagement />;
 }
