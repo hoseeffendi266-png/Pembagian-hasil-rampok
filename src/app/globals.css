@@ -177,3 +177,78 @@ html[data-motion="reduce"] .rain {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line) transparent;
 }
+
+/* ---- Halaman login (username + PIN): tema terang/gelap sendiri, terpisah dari tema aplikasi ---- */
+.login-root {
+  --lg-bg1: #e8e1ff;
+  --lg-bg2: #f7f4ff;
+  --lg-card: #ffffff;
+  --lg-text: #1f1b2e;
+  --lg-muted: #6a6684;
+  --lg-key: #f0eef7;
+  --lg-key-hover: #e5e1f3;
+  --lg-field: #ffffff;
+  --lg-border: #ddd7f0;
+  --lg-dot: #d6d0ea;
+  --lg-accent: #6d4aff;
+  --lg-accent-hover: #5b3be6;
+  --lg-on-accent: #ffffff;
+  --lg-head1: #5b3be6;
+  --lg-head2: #9b6bff;
+  --lg-danger: #c0392b;
+  background: linear-gradient(160deg, var(--lg-bg1), var(--lg-bg2));
+  color: var(--lg-text);
+}
+html[data-login-theme="dark"] .login-root {
+  --lg-bg1: #101014;
+  --lg-bg2: #1a1a20;
+  --lg-card: #1e1e25;
+  --lg-text: #f1eefc;
+  --lg-muted: #a09cb6;
+  --lg-key: #2b2b35;
+  --lg-key-hover: #363642;
+  --lg-field: #17171d;
+  --lg-border: #34343f;
+  --lg-dot: #3d3d4a;
+  --lg-accent: #a78bfa;
+  --lg-accent-hover: #b9a3fc;
+  --lg-on-accent: #18102e;
+  --lg-head1: #4a2fb8;
+  --lg-head2: #7a4fe0;
+  --lg-danger: #ff8a7a;
+}
+@keyframes dot-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes pin-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-7px);
+  }
+  75% {
+    transform: translateX(7px);
+  }
+}
+.pin-dot-on {
+  animation: dot-pop 0.16s ease-out;
+}
+.pin-shake {
+  animation: pin-shake 0.32s ease-in-out;
+}
+
+/* Login: cincin fokus mengikuti aksen ungu halaman login, bukan emas aplikasi */
+.login-root :focus-visible {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: 2px;
+}

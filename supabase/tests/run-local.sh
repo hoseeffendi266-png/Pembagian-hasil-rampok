@@ -12,9 +12,13 @@ for f in "$D/mock.sql" "$S/schema.sql" "$S/treasury.sql" "$S/roles.sql" "$S/payo
 psql -d rampokan_payout_test -f "$D/payout_test.sql" 2>&1 | grep -E "PASS|FAIL|ERROR|=====" | sed 's/psql:[^ ]* //; s/^NOTICE:  //'
 echo "===== Tes reset data operasional (reset_test.sql)"
 psql -q -c 'drop database if exists rampokan_reset_test' -c 'create database rampokan_reset_test'
-for f in "$D/mock.sql" "$S/schema.sql" "$S/treasury.sql" "$S/roles.sql" "$S/tasks.sql" "$S/vault.sql" "$S/payout.sql" "$S/reset.sql"; do psql -d rampokan_reset_test -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null; done
+for f in "$D/mock.sql" "$S/schema.sql" "$S/treasury.sql" "$S/roles.sql" "$S/tasks.sql" "$S/vault.sql" "$S/payout.sql" "$S/reset.sql" "$S/pin.sql"; do psql -d rampokan_reset_test -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null; done
 psql -d rampokan_reset_test -f "$D/reset_test.sql" 2>&1 | grep -E "PASS|FAIL|ERROR|=====" | sed 's/psql:[^ ]* //; s/^NOTICE:  //'
 echo "===== Tes role Owner/Admin/Member + migrasi (admin_test.sql)"
 psql -q -c 'drop database if exists rampokan_admin_test' -c 'create database rampokan_admin_test'
-for f in "$D/mock.sql" "$S/schema.sql" "$S/treasury.sql" "$S/roles.sql" "$S/tasks.sql" "$S/vault.sql" "$S/payout.sql" "$S/reset.sql"; do psql -d rampokan_admin_test -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null; done
+for f in "$D/mock.sql" "$S/schema.sql" "$S/treasury.sql" "$S/roles.sql" "$S/tasks.sql" "$S/vault.sql" "$S/payout.sql" "$S/reset.sql" "$S/pin.sql"; do psql -d rampokan_admin_test -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null; done
 psql -d rampokan_admin_test -f "$D/admin_test.sql" 2>&1 | grep -E "PASS|FAIL|ERROR|=====" | sed 's/psql:[^ ]* //; s/^NOTICE:  //'
+echo "===== Tes login username + PIN (pin_test.sql)"
+psql -q -c 'drop database if exists rampokan_pin_test' -c 'create database rampokan_pin_test'
+for f in "$D/mock.sql" "$S/schema.sql" "$S/treasury.sql" "$S/roles.sql" "$S/tasks.sql" "$S/vault.sql" "$S/payout.sql" "$S/reset.sql" "$S/pin.sql"; do psql -d rampokan_pin_test -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null; done
+psql -d rampokan_pin_test -f "$D/pin_test.sql" 2>&1 | grep -E "PASS|FAIL|ERROR|=====" | sed 's/psql:[^ ]* //; s/^NOTICE:  //'

@@ -12,7 +12,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/lib/*.test.ts",
-    "test:db": "./supabase/tests/run-local.sh && ./supabase/tests/concurrency.sh"
+    "test:db": "./supabase/tests/run-local.sh && ./supabase/tests/concurrency.sh && ./supabase/tests/pin_concurrency.sh"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",

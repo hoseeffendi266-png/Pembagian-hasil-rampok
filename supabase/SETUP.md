@@ -1,4 +1,5 @@
 # Menyalakan akun dan role
+(Langkah 4 dan 5 di bawah hanya untuk database baru yang belum punya Owner. Setelah `pin.sql`, login memakai username + PIN; lihat bagian "Login username + PIN".)
 1. Buat project Supabase. SQL Editor: jalankan `schema.sql` sekali.
 2. Authentication: aktifkan pendaftaran email, matikan "Confirm email", matikan provider lain. Cek Rate Limits dan masa berlaku JWT.
 3. Vercel env: `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` (bukan service_role), lalu redeploy.
@@ -6,6 +7,31 @@
    `insert into invites(code_hash) values (encode(sha256('ganti-kode-acak'::bytea),'hex'));`
 5. Daftar di aplikasi dengan kode itu, lalu:
    `update profiles set role='owner', status='active' where name='NAMA ANDA';`
+
+## Login username + PIN 4 digit (pin.sql)
+Menggantikan login dengan kode akses. Pendaftaran, persetujuan Owner, role, dan semua izin **tidak berubah**.
+
+**Pasang (urutan wajib):**
+1. SQL Editor: jalankan `supabase/pin.sql` sekali (setelah semua file SQL lain; aman diulang).
+2. Vercel > Settings > Environment Variables, tambahkan **dua variabel rahasia** (jangan beri awalan `NEXT_PUBLIC_`), lalu **Redeploy**:
+   - `SUPABASE_SERVICE_ROLE_KEY` = kunci `service_role` dari Supabase (Project Settings > API). Hanya dipakai server.
+   - `PIN_PEPPER` = teks acak panjang, minimal 24 karakter (mis. keluaran `openssl rand -base64 32`). **Simpan salinannya.** Bila hilang atau berubah, semua PIN tidak cocok dan harus diatur ulang lewat kode pemulihan.
+3. Tetap biarkan provider Email aktif di Supabase (dipakai server untuk membuat sesi). Disarankan mematikan "Allow new users to sign up": akun baru dibuat server lewat Admin API sehingga tidak terpengaruh.
+
+**Akun lama (tidak ada yang dihapus, role tidak berubah):** di dropdown mereka tampil "(set PIN first)". Pilih nama, tekan **Set my PIN**, masukkan kode akses lama, lalu buat PIN. Kode akses lama hanya berlaku sekali untuk ini (selama akun belum punya PIN).
+
+**Lupa PIN / kode akses lama hilang:** Owner membuka **Akun**, tekan **Kode pemulihan** pada nama itu, lalu berikan kodenya (tampil sekali, berlaku 24 jam, sekali pakai). Pengguna memilih **Forgot PIN?** dan memakai kode itu.
+
+**Owner sendiri terkunci tanpa kode:** jalankan di SQL Editor (bukan lewat aplikasi): `select pin_issue_recovery_admin('Nama Owner');`
+
+**Pendaftar baru:** tekan Register, isi nama dan PIN. Akun berstatus PENDING sampai Owner menyetujui dan memberi role di halaman Akun. Pendaftar tidak bisa menentukan role sendiri.
+
+**Keamanan:**
+- PIN tidak pernah disimpan polos maupun di browser. Hash (scrypt + pepper) dihitung di server dan disimpan di `user_pins`, yang tidak bisa dibaca lewat API sama sekali.
+- 5 PIN salah mengunci akun 15 menit; kunci berikutnya berlipat ganda sampai 24 jam. Hitungan dilakukan database sebelum PIN diperiksa, jadi tebakan paralel tetap hanya mendapat 5 kesempatan. Batas tambahan per IP (30 gagal/15 menit) dan pendaftaran (5/jam/IP).
+- Owner dapat **Buka kunci**, **Cabut sesi**, dan melihat percobaan login di halaman Akun. Menonaktifkan akun langsung memutus aksesnya (token yang sudah terbit tetap tidak berguna karena status akun dicek di setiap permintaan data).
+- Daftar nama di dropdown login terlihat oleh siapa pun yang membuka halaman login (itu yang diminta). Hanya nama akun aktif; role dan data lain tidak ditampilkan.
+- Uji lokal: `./supabase/tests/run-local.sh` dan `./supabase/tests/pin_concurrency.sh` (butuh PostgreSQL lokal).
 
 ## Kas Heist
 Setelah `schema.sql`, jalankan `treasury.sql` sekali (bila memakai versi lama yang punya Sekretaris ganda, jalankan `admin.sql` di bawah). Lalu push ke GitHub; Vercel membangun ulang otomatis.

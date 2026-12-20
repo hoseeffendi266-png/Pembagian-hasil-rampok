@@ -16,13 +16,14 @@ export const viewport: Viewport = {
 };
 
 // Terapkan pilihan Reduce Motion sebelum halaman tampil agar tidak ada kedipan animasi
+const LOGIN_THEME_INIT = `try{if(localStorage.getItem("rampokan:login-theme")==="dark")document.documentElement.dataset.loginTheme="dark"}catch(e){}`;
 const MOTION_INIT = `try{if(localStorage.getItem("rampokan:motion")==="reduce")document.documentElement.dataset.motion="reduce"}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: MOTION_INIT }} />
+        <script dangerouslySetInnerHTML={{ __html: MOTION_INIT + LOGIN_THEME_INIT }} />
       </head>
       <body>
         <AppShell>{children}</AppShell>

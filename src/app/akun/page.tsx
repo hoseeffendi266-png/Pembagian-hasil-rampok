@@ -13,17 +13,19 @@ const STATUS = [["pending", "Menunggu"], ["active", "Aktif"], ["rejected", "Dito
 
 export default function AccountsPage() {
   const auth = useAuth();
-  const [d, setD] = useState<{ people: Row[]; invites: Row[]; log: Row[] }>({ people: [], invites: [], log: [] });
+  const [d, setD] = useState<{ people: Row[]; invites: Row[]; log: Row[]; pins: Row[]; tries: Row[] }>({ people: [], invites: [], log: [], pins: [], tries: [] });
   const [note, setNote] = useState("");
   const [days, setDays] = useState(7);
   const [msg, setMsg] = useState("");
   const load = async () => {
-    const [p, i, l] = await Promise.all([
+    const [p, i, l, pn, tr] = await Promise.all([
       supabase!.from("profiles").select().order("created_at"),
       supabase!.from("invites").select().order("created_at", { ascending: false }),
       supabase!.from("audit_log").select().order("id", { ascending: false }).limit(50),
+      supabase!.rpc("pin_admin_overview"), // kosong bila supabase/pin.sql belum dijalankan
+      supabase!.rpc("login_attempts_recent", { p_limit: 30 }),
     ]);
-    setD({ people: p.data ?? [], invites: i.data ?? [], log: l.data ?? [] });
+    setD({ people: p.data ?? [], invites: i.data ?? [], log: l.data ?? [], pins: (pn.data as Row[]) ?? [], tries: (tr.data as Row[]) ?? [] });
   };
   useEffect(() => { if (auth?.role === "owner") void load(); }, [auth?.role]);
   if (auth?.role !== "owner") return <p>Khusus Owner.</p>;
@@ -32,6 +34,12 @@ export default function AccountsPage() {
     const n = { ...p, ...change };
     const { error } = await supabase!.rpc("set_member", { p_id: p.id, p_name: n.name, p_role: n.role || null, p_status: n.status });
     setMsg(error?.message ?? "Akun diperbarui.");
+    void load();
+  };
+  const pinOf = (id: string) => d.pins.find((x) => x.user_id === id);
+  const act = async (fn: string, p: Row, ok: string) => {
+    const r = await supabase!.rpc(fn, { p_user: p.id });
+    setMsg(r.error?.message ?? ok);
     void load();
   };
   const who = (id: string) => d.people.find((p) => p.id === id)?.name ?? id?.slice(0, 8) ?? "sistem";
@@ -50,10 +58,21 @@ export default function AccountsPage() {
                 <select className="field" aria-label="Status" value={p.status} onChange={(e) => save(p, { status: e.target.value })}>{STATUS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
               </>
             )}
+            {d.pins.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm sm:col-span-3">
+                <span className="text-muted">
+                  PIN: {!pinOf(p.id)?.has_pin ? "belum diatur" : pinOf(p.id)?.locked_until && new Date(pinOf(p.id)?.locked_until) > new Date() ? `terkunci sampai ${formatDateTime(pinOf(p.id)?.locked_until)}` : "aktif"}
+                  {pinOf(p.id)?.failed > 0 && ` · ${pinOf(p.id)?.failed} salah`}
+                </span>
+                <button className="btn btn-ghost !px-3 !py-1.5" onClick={async () => { const r = await supabase!.rpc("pin_issue_recovery", { p_user: p.id }); setMsg(r.error?.message ?? `Kode pemulihan PIN untuk ${p.name} (berlaku 24 jam, hanya tampil sekali): ${r.data}`); void load(); }}>Kode pemulihan</button>
+                <button className="btn btn-ghost !px-3 !py-1.5" onClick={() => act("pin_unlock", p, `Kunci PIN ${p.name} dibuka.`)}>Buka kunci</button>
+                <button className="btn btn-ghost !px-3 !py-1.5" onClick={() => act("revoke_sessions", p, `Semua sesi ${p.name} dicabut.`)}>Cabut sesi</button>
+              </div>
+            )}
           </div>
         ))}
       </div>
-      <h2 className="mb-2 mt-8 font-display text-xl font-semibold">Kode undangan</h2>
+      <h2 className="mb-2 mt-8 font-display text-xl font-semibold">Kode undangan (jalur pendaftaran lama)</h2>
       <div className="flex flex-wrap gap-2">
         <input className="field sm:!w-64" aria-label="Untuk siapa" placeholder="Untuk siapa" value={note} onChange={(e) => setNote(e.target.value)} />
         <input className="field !w-24" type="number" min={1} max={90} aria-label="Masa berlaku (hari)" value={days} onChange={(e) => setDays(Number(e.target.value))} />
@@ -65,6 +84,20 @@ export default function AccountsPage() {
           {!i.revoked && !i.used_by && <button className="btn btn-ghost" onClick={async () => { await supabase!.rpc("revoke_invite", { p_id: i.id }); void load(); }}>Cabut</button>}
         </p>
       ))}
+      {d.tries.length > 0 && (
+        <>
+          <h2 className="mb-2 mt-8 font-display text-xl font-semibold">Percobaan login terbaru</h2>
+          <div className="card scroll-x">
+            <table className="w-full whitespace-nowrap text-sm">
+              <thead className="text-left text-muted"><tr>{["Waktu", "Akun", "Jenis", "Hasil", "IP", "Catatan"].map((h) => <th key={h} className="p-2 font-medium">{h}</th>)}</tr></thead>
+              <tbody>{d.tries.map((t, i) => (
+                <tr key={i} className="border-t border-line"><td className="p-2">{formatDateTime(t.at)}</td><td className="p-2">{t.name ?? "-"}</td><td className="p-2">{t.kind}</td>
+                  <td className={`p-2 font-medium ${t.outcome === "ok" ? "text-emerald" : t.outcome === "fail" ? "text-danger" : "text-muted"}`}>{t.outcome}</td><td className="p-2 text-muted">{t.ip ?? "-"}</td><td className="p-2 text-muted">{t.note ?? ""}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </>
+      )}
       <h2 className="mb-2 mt-8 font-display text-xl font-semibold">Riwayat aktivitas</h2>
       {d.log.map((l) => <p key={l.id} className="text-sm text-muted">{formatDateTime(l.at)}, {who(l.actor)}: {l.action}</p>)}
     </>
