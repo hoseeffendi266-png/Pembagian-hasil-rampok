@@ -17,6 +17,7 @@ export default function AccountsPage() {
   const [note, setNote] = useState("");
   const [days, setDays] = useState(7);
   const [msg, setMsg] = useState("");
+  const [delId, setDelId] = useState<string | null>(null);
   const load = async () => {
     const [p, i, l, pn, tr] = await Promise.all([
       supabase!.from("profiles").select().order("created_at"),
@@ -34,6 +35,12 @@ export default function AccountsPage() {
     const n = { ...p, ...change };
     const { error } = await supabase!.rpc("set_member", { p_id: p.id, p_name: n.name, p_role: n.role || null, p_status: n.status });
     setMsg(error?.message ?? "Akun diperbarui.");
+    void load();
+  };
+  const remove = async (p: Row) => {
+    const { error } = await supabase!.rpc("delete_member", { p_id: p.id });
+    setDelId(null);
+    setMsg(error?.message ?? `Akun ${p.name} dihapus permanen.`);
     void load();
   };
   const pinOf = (id: string) => d.pins.find((x) => x.user_id === id);
@@ -75,6 +82,19 @@ export default function AccountsPage() {
                 <select className="field" aria-label="Role" value={p.role ?? ""} onChange={(e) => save(p, { role: e.target.value })}>{(p.role === "viewer" ? [...ROLES, VIEWER_LEGACY] : ROLES).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
                 <select className="field" aria-label="Status" value={p.status} onChange={(e) => save(p, { status: e.target.value })}>{STATUS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
               </>
+            )}
+            {p.role !== "owner" && (
+              <div className="flex flex-wrap items-center justify-end gap-2 text-sm sm:col-span-3">
+                {delId === p.id ? (
+                  <>
+                    <span className="text-danger">Hapus {p.name} permanen? Tidak bisa dibatalkan.</span>
+                    <button className="btn btn-primary !px-3 !py-1.5" onClick={() => remove(p)}>Ya, hapus</button>
+                    <button className="btn btn-ghost !px-3 !py-1.5" onClick={() => setDelId(null)}>Batal</button>
+                  </>
+                ) : (
+                  <button className="btn btn-ghost !px-3 !py-1.5 text-danger" onClick={() => setDelId(p.id)}>Hapus akun</button>
+                )}
+              </div>
             )}
             {d.pins.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-sm sm:col-span-3">

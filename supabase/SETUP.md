@@ -33,6 +33,9 @@ Menggantikan login dengan kode akses. Pendaftaran, persetujuan Owner, role, dan 
 - Daftar nama di dropdown login terlihat oleh siapa pun yang membuka halaman login (itu yang diminta). Hanya nama akun aktif; role dan data lain tidak ditampilkan.
 - Uji lokal: `./supabase/tests/run-local.sh` dan `./supabase/tests/pin_concurrency.sh` (butuh PostgreSQL lokal).
 
+## Hapus akun (delete-user.sql)
+Jalankan `supabase/delete-user.sql` sekali di SQL Editor (aman diulang). Lalu Owner dapat menekan **Hapus akun** di halaman Akun (ada konfirmasi dulu). Akun Owner tidak bisa dihapus. Akun yang sudah punya riwayat saldo/payout/tugas ditolak dengan pesan jelas; untuk itu pakai status **Nonaktif**.
+
 ## Kas Heist
 Setelah `schema.sql`, jalankan `treasury.sql` sekali (bila memakai versi lama yang punya Sekretaris ganda, jalankan `admin.sql` di bawah). Lalu push ke GitHub; Vercel membangun ulang otomatis.
 Uji singkat di situs: catat setoran Rp100.000, konfirmasi (saldo Rp75.000), beli 1 Thermit (saldo Rp67.500).
