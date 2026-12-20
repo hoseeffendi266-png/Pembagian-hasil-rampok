@@ -27,7 +27,8 @@ export async function handle(req: Request, run: (d: Deps, body: Record<string, u
   try {
     const r = await run(d, body, clientIp(req.headers));
     return NextResponse.json(r.body, { status: r.status, headers: NO_STORE });
-  } catch {
+  } catch (e) {
+    console.error("[pin] route error:", e instanceof Error ? e.message : e);
     return NextResponse.json({ ok: false, error: "server", message: MESSAGES.generic }, { status: 500, headers: NO_STORE });
   }
 }

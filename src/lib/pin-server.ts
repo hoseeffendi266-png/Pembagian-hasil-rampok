@@ -77,17 +77,27 @@ export async function register(d: Deps, input: { name?: unknown; pin?: unknown }
   if (!isValidPin(input.pin)) return fail(400, "bad_pin", MESSAGES.badPin);
   if (isWeakPin(input.pin)) return fail(400, "weak_pin", MESSAGES.weak);
   const gate = await d.rpc("pin_register_check", { p_ip: ip });
-  if (gate.error || !gate.data) return fail(500, "server", MESSAGES.generic);
+  if (gate.error || !gate.data) {
+    console.error("[pin] register: pin_register_check gagal:", gate.error?.message ?? "tanpa data");
+    return fail(500, "server", MESSAGES.generic);
+  }
   if (!gate.data.allowed) return fail(429, gate.data.reason ?? "limited", "Registration is temporarily unavailable. Please try again later.");
   const taken = await d.rpc("pin_name_taken", { p_name: name });
-  if (taken.error) return fail(500, "server", MESSAGES.generic);
+  if (taken.error) {
+    console.error("[pin] register: pin_name_taken gagal:", taken.error.message);
+    return fail(500, "server", MESSAGES.generic);
+  }
   if (taken.data === true) return fail(409, "name_taken", MESSAGES.nameTaken);
   // Akun lahir PENDING tanpa role (trigger database). Pengguna tidak bisa menentukan role sendiri.
   const created = await d.createUser({ email: `pin${d.randomId()}@gmail.com`, name });
-  if ("error" in created) return fail(500, "server", MESSAGES.generic);
+  if ("error" in created) {
+    console.error("[pin] register: createUser gagal:", created.error);
+    return fail(500, "server", MESSAGES.generic);
+  }
   const hash = await hashPin(input.pin, d.pepper);
   const saved = await d.rpc("pin_set", { p_user: created.id, p_hash: hash, p_method: "registrasi" });
   if (saved.error) {
+    console.error("[pin] register: pin_set gagal:", saved.error.message);
     await d.deleteUser(created.id); // jangan tinggalkan akun tanpa PIN
     return fail(500, "server", MESSAGES.generic);
   }
