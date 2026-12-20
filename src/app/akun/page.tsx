@@ -48,6 +48,24 @@ export default function AccountsPage() {
     <>
       <PageHeader title="Manajemen Akun" />
       {msg && <p role="status" className="mb-3 break-all rounded-xl bg-panel2 p-3 text-sm">{msg}</p>}
+      {d.people.some((p) => p.status === "pending") && (
+        <section className="mb-6">
+          <h2 className="mb-2 font-display text-xl font-semibold">Menunggu persetujuan</h2>
+          <div className="grid gap-2">
+            {d.people.filter((p) => p.status === "pending").map((p) => (
+              <div key={p.id} className="card flex flex-wrap items-center justify-between gap-2 p-3">
+                <span className="font-medium">{p.name} <span className="text-sm text-muted">· daftar {formatDateTime(p.created_at)}</span></span>
+                <span className="flex flex-wrap gap-2">
+                  <button className="btn btn-primary !px-3 !py-1.5" onClick={() => save(p, { role: "member", status: "active" })}>Setujui (Member)</button>
+                  <button className="btn btn-ghost !px-3 !py-1.5" onClick={() => save(p, { role: "admin", status: "active" })}>Setujui (Admin)</button>
+                  <button className="btn btn-ghost !px-3 !py-1.5" onClick={() => save(p, { status: "rejected" })}>Tolak</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      <h2 className="mb-2 font-display text-xl font-semibold">Semua akun</h2>
       <div className="grid gap-2">
         {d.people.map((p) => (
           <div key={p.id} className="card grid gap-2 p-3 sm:grid-cols-3">
