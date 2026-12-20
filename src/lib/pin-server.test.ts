@@ -53,6 +53,8 @@ async function world() {
       case "pin_register_check":
         state.registers += 1;
         return { data: state.registers > 5 ? { allowed: false, reason: "ip_limited" } : { allowed: true }, error: null };
+      case "pin_reg_ticket":
+        return { data: null, error: null };
       case "pin_name_taken":
         return { data: [...profiles.values()].some((x) => x.name.toLowerCase() === String(args.p_name).toLowerCase()), error: null };
     }

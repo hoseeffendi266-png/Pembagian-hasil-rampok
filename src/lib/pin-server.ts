@@ -89,7 +89,13 @@ export async function register(d: Deps, input: { name?: unknown; pin?: unknown }
   }
   if (taken.data === true) return fail(409, "name_taken", MESSAGES.nameTaken);
   // Akun lahir PENDING tanpa role (trigger database). Pengguna tidak bisa menentukan role sendiri.
-  const created = await d.createUser({ email: `pin${d.randomId()}@gmail.com`, name });
+  const email = `pin${d.randomId()}@gmail.com`;
+  const ticket = await d.rpc("pin_reg_ticket", { p_email: email });
+  if (ticket.error) {
+    console.error("[pin] register: pin_reg_ticket gagal (jalankan supabase/register-fix.sql):", ticket.error.message);
+    return fail(500, "server", MESSAGES.generic);
+  }
+  const created = await d.createUser({ email, name });
   if ("error" in created) {
     console.error("[pin] register: createUser gagal:", created.error);
     return fail(500, "server", MESSAGES.generic);
